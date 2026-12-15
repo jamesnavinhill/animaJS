@@ -479,6 +479,10 @@ const mallardModel = animals.get('mallard')
 if (mallardModel) {
   makeAnimalMotion({ model: mallardModel, water, activity: 'swim' })({ seconds: 0.5 })
 }
+const heronModel = animals.get('grey-heron')
+if (heronModel) makeAnimalMotion({ model: heronModel, water, bed: ground, activity: 'wade' })
+const redstartModel = animals.get('black-redstart')
+if (redstartModel) makeAnimalMotion({ model: redstartModel, ground, activity: 'ground' })
 const pheasantModel = animals.get('pheasant')
 if (pheasantModel) {
   makeAnimalMotion({ model: pheasantModel, ground, activity: 'ground' })({ seconds: 0.5 })

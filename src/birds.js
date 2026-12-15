@@ -1,8 +1,9 @@
 import { Matrix4, Vector2, Vector3 } from 'three'
 import { animalSpecies } from './animals.js'
 import { makeFrame, orient, offset, smooth, TAU } from './frame.js'
+import { makeBirdSupport } from './bird-support.js'
 
-export function makeBird({model,ground,water,perch,path,phase=0,activity,wingControl}) {
+export function makeBird({model,ground,water,bed,perch,path,phase=0,activity,wingControl}) {
   const entry=animalSpecies[model.key], profile=entry.profile
   activity=activity??entry.activity
   const flight=activity==='flight', branch=activity==='perch', swim=activity==='swim', wade=activity==='wade'
@@ -12,6 +13,9 @@ export function makeBird({model,ground,water,perch,path,phase=0,activity,wingCon
   if (branch?typeof perch!=='function':typeof surface?.sample!=='function') {
     throw new TypeError('Expected '+(branch?'perch':swim||wade?'water':'ground')+' for '+activity)
   }
+  if(wade&&bed!=null&&typeof bed.sample!=='function') throw new TypeError('Expected bed surface for wade')
+  const support=activity==='ground'?ground:wade?bed:null
+  const plant=support?makeBirdSupport(model,support):null
   const {length:L,span:S,beat,key}=entry
   const flyHigh=['kite','soar','stork','crane','gull'].includes(profile)
   const heavy=['swan','goose','crane','heron','stork','cormorant'].includes(profile)
@@ -103,10 +107,11 @@ export function makeBird({model,ground,water,perch,path,phase=0,activity,wingCon
     } else {
       const r=swim?Math.min(0.94,L*1.52):wade?0.39:Math.min(L,0.39)
       uv.set(Math.sin(a)*r,-0.49*r*Math.cos(a))
-      surface.sample(uv.x,uv.y,t,base)
+      const site=support||surface
+      site.sample(uv.x,uv.y,t,base)
       heading.copy(base.forward).multiplyScalar(Math.cos(a)).addScaledVector(base.across,0.49*Math.sin(a))
       orient(pose,base.up,heading)
-      const y=swim?ay*((swan?0.224:0.285)+0.029*Math.sin(t*3.71+phase)): -model.foot*(wade?0.797:1)
+      const y=swim?ay*((swan?0.224:0.285)+0.029*Math.sin(t*3.71+phase)): -model.foot*(wade&&!bed?0.797:1)
       offset(pose.position,base,0,y,0)
     }
     const inspect=Math.cos(t*1.34+phase)
@@ -182,6 +187,7 @@ export function makeBird({model,ground,water,perch,path,phase=0,activity,wingCon
       legs[j].makeRotationZ(gait).multiply(temp.makeScale(1,height,1))
         .setPosition(hip.x,hip.y,sign*az*0.356)
     }
+    if(plant) plant(pose,t,base)
     return pose
   }
 }
