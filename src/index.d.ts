@@ -650,7 +650,7 @@ export type BirdHabitatFor<K extends BirdSpeciesKey> =
   K extends BirdPackSpecies['waterbirds'] ? 'swim'
     : K extends 'white-stork' | 'crane' | 'grey-heron' | 'great-egret' ? 'wade'
       : K extends 'pheasant' | 'skylark' | 'white-wagtail' | 'wood-pigeon' | 'black-headed-gull' ? 'ground'
-        : K extends 'feral-pigeon' | 'carrion-crow' | 'jackdaw' ? 'ground'
+        : K extends 'feral-pigeon' | 'carrion-crow' | 'jackdaw' | 'black-redstart' ? 'ground'
           : 'perch'
 
 export type BirdActivityFor<K extends BirdSpeciesKey> = 'flight' | BirdHabitatFor<K>
@@ -786,7 +786,11 @@ export interface AnimalMotionBaseOptions {
 
 export type AnimalMotionOptions<K extends AnimalSpeciesKey = AnimalSpeciesKey> = K extends AnimalSpeciesKey
   ? AnimalMotionBaseOptions & { model: AnimalModel<K> } & (
-      K extends BirdSpeciesKey ? { activity?: BirdActivityFor<K> } : { activity?: never }
+      K extends BirdSpeciesKey ? {
+        activity?: BirdActivityFor<K>
+        /** Optional terrain beneath shallow water, in the same chart as water. */
+        bed?: BirdHabitatFor<K> extends 'wade' ? InsectSurface : never
+      } : { activity?: never }
     )
   : never
 

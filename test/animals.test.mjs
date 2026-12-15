@@ -362,3 +362,62 @@ test('distant rigid batches preserve poses, index counts and empty frames',()=>{
     assert.equal(parent.children.length,0)
   }
 })
+
+test('planted and lifted bird toes clear the actual ground and bed at either detail level',()=>{
+  const height=(x,z,t)=>0.16*z-0.072*x+0.013*Math.cos(8*x+7*z+0.4*t)
+  const frame={origin:new Vector3(3,-2,6),up:new Vector3(1,-2,-1),forward:new Vector3(-2,1,3)}
+  const water=makeSurface({...frame,height:(x,z,t)=>0.111+0.017*Math.sin(3*t+x)})
+  const terrain=[makeSurface(),makeSurface({...frame,height}),makeSurface({...frame,height,radius:2.4})]
+  const local=new Vector3(),world=new Vector3(),relative=new Vector3()
+  let count=0
+  for(const key of birdKeys) {
+    const {habitat,profile,length}=animalSpecies[key]
+    if(habitat!=='ground'&&habitat!=='wade') continue
+    const cycle=profile==='wagtail'?5.72:Math.max(1.42,3.8-1.6*length),phase=0.123
+    const pair=models.get(key)
+    for(const model of [pair,pair.distant]) for(const ground of terrain) {
+      const motion=makeAnimalMotion({model,phase,activity:habitat,water,ground,bed:ground})
+      const vertices=model.parts.find(p=>p.part==='feet').geo.getAttribute('position')
+      const {frame:f,center,radius}=ground
+      for(let i=0;i<24;i++) {
+        const seconds=i*0.277
+        const pose=motion({seconds})
+        for(const [j,leg] of pose.transforms.feet.entries()) {
+          const lift=Math.max(0,Math.sin(seconds*cycle+phase+j*Math.PI))*0.204*(leg.elements[13]-model.foot)
+          // Measure every vertex independently against the known height
+          // function. Undo only the intended step, along the body's up.
+          let clearance=Infinity
+          for(let k=0;k<vertices.count;k++) {
+            local.fromBufferAttribute(vertices,k).applyMatrix4(leg)
+            world.copy(pose.position).addScaledVector(pose.forward,local.x)
+              .addScaledVector(pose.up,local.y-lift).addScaledVector(pose.across,local.z)
+            relative.subVectors(world,center||f.position)
+            const factor=center?radius/relative.dot(f.up):1
+            const level=center?relative.length()-radius:relative.dot(f.up)
+            const h=ground===terrain[0]?0:height(relative.dot(f.forward)*factor,relative.dot(f.across)*factor,seconds)
+            clearance=Math.min(clearance,level-h)
+          }
+          assert.ok(Math.abs(clearance)<0.0001,key+' foot '+j+' missed by '+clearance)
+          count++
+        }
+      }
+    }
+  }
+  assert.equal(count,13*2*3*24*2)
+})
+
+test('waders opt into a bed without changing water-only wading or other activities',()=>{
+  const model=models.get('grey-heron')
+  const water=makeSurface({height:()=>0.2}),ground=makeSurface({height:()=>-0.1})
+  const pose=makeAnimalMotion({model,water,ground})({seconds:0})
+  assert.equal(pose.position.y,0.2-model.foot*0.797)
+  const anchored=makeAnimalMotion({model,water,bed:ground})
+  const snapshot=t=>anchored({seconds:t}).transforms.feet.map(m=>m.toArray())
+  const first=snapshot(1.77)
+  snapshot(0.52)
+  assert.deepEqual(snapshot(1.77),first)
+  const bed={sample(){assert.fail('unexpected bed query')}}
+  makeAnimalMotion({model,activity:'flight',ground,bed})({seconds:0})
+  makeAnimalMotion({model:models.get('mallard'),water,bed})({seconds:0})
+  assert.throws(()=>makeAnimalMotion({model,water,bed:{}}),/bed/)
+})

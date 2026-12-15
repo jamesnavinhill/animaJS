@@ -30,8 +30,11 @@ The [declarations](../src/index.d.ts) describe the core. It imports Three.js and
 | `litter`, `mammals`, `amphibians` | `ground` | A local surface with metre coordinates. A mammal can also follow `path(seconds, outVector2)`. |
 | Bird `flight` | `ground` | A smooth height reference, optional `path(seconds, outVector2)` and wind. The hand rotates about the moving wrist. |
 | Bird `perch` | `perch(frame)` | A socket under the feet. An unavailable branch returns a null pose. |
-| Bird `ground` | `ground` | A walking path following local grade. |
-| Bird `swim` or `wade` | `water` | A moving surface. `pose.uv` gives chart coordinates for a host wake. |
+| Bird `ground` | `ground` | The two feet follow local grade independently and keep the animated step height. |
+| Bird `swim` | `water` | A moving surface. `pose.uv` gives chart coordinates for a host wake. |
+| Bird `wade` | `water` | Add `bed` for shallow water with a known bottom. The body and feet then follow the bed independently of waves. |
+
+Supply `bed` as a surface using the same metre coordinates as `water`, for example `makeAnimalMotion({ model: heron, activity: 'wade', water, bed })`. Without it, waders retain their water-relative depth even when `ground` is also present. The host chooses a walking patch with a smooth bed and appropriate depth. Foot support samples the terrain under each toe and adjusts leg reach. It does not choose routes or prevent sliding along the surface.
 
 Every bird supports `flight` and the one activity named by its `habitat`. Omit `activity` for the default. The lab's **Flock** places 18 independent flight samplers under a shared heading. A game can supply its own flock paths. Swimming and flying are separate poses. The swan has a continuous flight profile and a curved display neck with a shared breast ring in water. These activity selectors do not interpolate take-off and landing. The lab's ripples, perches, glowing halo and close-up lighting are optional host effects.
 
