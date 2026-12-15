@@ -1,0 +1,689 @@
+{
+  "revision": "f140a541239c16ac70fe774d077d4d1d8083a9dd",
+  "source": "https://github.com/xr843/insect-world",
+  "notice": "credits/InsectWorld.txt",
+  "packs": {
+    "meadow": {
+      "source": "Insect World",
+      "near": {
+        "file": "insects-meadow.glb",
+        "bytes": 2104260,
+        "sha256": "12ea0e6f450427eb41bcf27d70ee8eb42e37cc9ec07ca5d033883a0606577974"
+      },
+      "far": {
+        "file": "insects-meadow-far.glb",
+        "bytes": 511576,
+        "sha256": "8fa98ad7b3fb56a9273fdbdf150fc1b97b11a95ae7856413b9b7304ec3c87a8f"
+      },
+      "entries": [
+        {
+          "key": "honeybee",
+          "span": 0.014523777961730957,
+          "near": 10920,
+          "far": 1958,
+          "parts": 6
+        },
+        {
+          "key": "ladybird",
+          "span": 0.008617525398731231,
+          "near": 7004,
+          "far": 1876,
+          "parts": 7
+        },
+        {
+          "key": "monarch-butterfly",
+          "span": 0.05934963071233632,
+          "near": 14644,
+          "far": 3668,
+          "parts": 6
+        },
+        {
+          "key": "swallowtail",
+          "span": 0.048054476403866224,
+          "near": 11268,
+          "far": 3046,
+          "parts": 6
+        },
+        {
+          "key": "flower-chafer",
+          "span": 0.023387684341908913,
+          "near": 7300,
+          "far": 2186,
+          "parts": 8
+        },
+        {
+          "key": "lacewing",
+          "span": 0.028060695271287264,
+          "near": 17256,
+          "far": 1344,
+          "parts": 6
+        },
+        {
+          "key": "robber-fly",
+          "span": 0.028801428079605104,
+          "near": 7856,
+          "far": 2262,
+          "parts": 4
+        },
+        {
+          "key": "checkered-beetle",
+          "span": 0.01765024185180664,
+          "near": 7480,
+          "far": 2246,
+          "parts": 8
+        }
+      ]
+    },
+    "grass": {
+      "source": "Insect World",
+      "near": {
+        "file": "insects-grass.glb",
+        "bytes": 1638208,
+        "sha256": "51e9b767b2c02ad2012661080abbbd72f9ab747d6eb0f44bbcd78bb47ce958cd"
+      },
+      "far": {
+        "file": "insects-grass-far.glb",
+        "bytes": 474084,
+        "sha256": "0e48c78d110444a9b18fb7eeef3fa73b6084a52916811bc46ffb2d6192a8d009"
+      },
+      "entries": [
+        {
+          "key": "locust",
+          "span": 0.05772441148757935,
+          "near": 11330,
+          "far": 2930,
+          "parts": 6
+        },
+        {
+          "key": "katydid",
+          "span": 0.10321993112564087,
+          "near": 8172,
+          "far": 2089,
+          "parts": 6
+        },
+        {
+          "key": "cricket",
+          "span": 0.049895149469375615,
+          "near": 6858,
+          "far": 1906,
+          "parts": 6
+        },
+        {
+          "key": "stick-insect",
+          "span": 0.14464065542469176,
+          "near": 6266,
+          "far": 1144,
+          "parts": 7
+        },
+        {
+          "key": "mantis",
+          "span": 0.10331786632537843,
+          "near": 7184,
+          "far": 1824,
+          "parts": 6
+        },
+        {
+          "key": "treehopper",
+          "span": 0.008093003630638123,
+          "near": 6762,
+          "far": 2464,
+          "parts": 8
+        },
+        {
+          "key": "assassin-bug",
+          "span": 0.028330541849136352,
+          "near": 8250,
+          "far": 2830,
+          "parts": 6
+        },
+        {
+          "key": "mantidfly",
+          "span": 0.02509377633628283,
+          "near": 12610,
+          "far": 1782,
+          "parts": 6
+        }
+      ]
+    },
+    "pond": {
+      "source": "Insect World",
+      "near": {
+        "file": "insects-pond.glb",
+        "bytes": 1336560,
+        "sha256": "7dd5764262a337e2c0fc0ae0a3433a4fa2517a40cc9b625b0fc90fa0aa958781"
+      },
+      "far": {
+        "file": "insects-pond-far.glb",
+        "bytes": 390584,
+        "sha256": "b2c0994f17ea826f5676236ad088731a7169f17cdfd5567af5332769fc7716c2"
+      },
+      "entries": [
+        {
+          "key": "water-strider",
+          "span": 0.063202166557312,
+          "near": 4472,
+          "far": 1118,
+          "parts": 8
+        },
+        {
+          "key": "diving-beetle",
+          "span": 0.04232568740844727,
+          "near": 5852,
+          "far": 1808,
+          "parts": 8
+        },
+        {
+          "key": "water-scavenger",
+          "span": 0.03962897841334343,
+          "near": 6212,
+          "far": 1998,
+          "parts": 8
+        },
+        {
+          "key": "crane-fly",
+          "span": 0.10239480018615722,
+          "near": 4914,
+          "far": 1014,
+          "parts": 3
+        },
+        {
+          "key": "mosquito",
+          "span": 0.014046186208724975,
+          "near": 5688,
+          "far": 1954,
+          "parts": 3
+        },
+        {
+          "key": "dobsonfly",
+          "span": 0.0856274437904358,
+          "near": 14898,
+          "far": 1708,
+          "parts": 6
+        },
+        {
+          "key": "earwig",
+          "span": 0.029579172134399416,
+          "near": 5442,
+          "far": 1744,
+          "parts": 7
+        },
+        {
+          "key": "rove-beetle",
+          "span": 0.01049194315000618,
+          "near": 7436,
+          "far": 2414,
+          "parts": 7
+        }
+      ]
+    },
+    "woodland": {
+      "source": "Insect World",
+      "near": {
+        "file": "insects-woodland.glb",
+        "bytes": 1816092,
+        "sha256": "4d7468590222ca3631a8141eebaf3f11f2bfc3a15de11c14f7b6ac301e0f781c"
+      },
+      "far": {
+        "file": "insects-woodland-far.glb",
+        "bytes": 501004,
+        "sha256": "dd3740a282b85d2e9c9fd6b48ad2519721febc9395d36c7ea71eb0deee073f3c"
+      },
+      "entries": [
+        {
+          "key": "stag-beetle",
+          "span": 0.06711436986923218,
+          "near": 6434,
+          "far": 2168,
+          "parts": 7
+        },
+        {
+          "key": "rhinoceros-beetle",
+          "span": 0.07162448883056641,
+          "near": 7520,
+          "far": 2494,
+          "parts": 8
+        },
+        {
+          "key": "longhorn-beetle",
+          "span": 0.06563612069725908,
+          "near": 9756,
+          "far": 2280,
+          "parts": 7
+        },
+        {
+          "key": "jewel-beetle",
+          "span": 0.04274644136428833,
+          "near": 6322,
+          "far": 1904,
+          "parts": 8
+        },
+        {
+          "key": "cicada",
+          "span": 0.04615746637731791,
+          "near": 13189,
+          "far": 3824,
+          "parts": 8
+        },
+        {
+          "key": "ichneumon-wasp",
+          "span": 0.14283292770385742,
+          "near": 6894,
+          "far": 426,
+          "parts": 6
+        },
+        {
+          "key": "hornet",
+          "span": 0.04889497415948847,
+          "near": 9748,
+          "far": 2860,
+          "parts": 6
+        },
+        {
+          "key": "silk-moth",
+          "span": 0.11703602617376406,
+          "near": 15334,
+          "far": 2256,
+          "parts": 5
+        }
+      ]
+    },
+    "floor": {
+      "source": "Insect World",
+      "near": {
+        "file": "insects-floor.glb",
+        "bytes": 1214848,
+        "sha256": "42098edd12f3c0311b7177de2153ce3721afa65158f1b484fcc753d318406dc0"
+      },
+      "far": {
+        "file": "insects-floor-far.glb",
+        "bytes": 503936,
+        "sha256": "360a5db91058faae0236a1676b63515921aee76c4ed658977e790f51db30ae53"
+      },
+      "entries": [
+        {
+          "key": "ant",
+          "span": 0.015809077620506286,
+          "near": 5648,
+          "far": 1950,
+          "parts": 8
+        },
+        {
+          "key": "tiger-beetle",
+          "span": 0.03405945045279698,
+          "near": 6428,
+          "far": 2172,
+          "parts": 8
+        },
+        {
+          "key": "bombardier-beetle",
+          "span": 0.021528732882663208,
+          "near": 8436,
+          "far": 2866,
+          "parts": 8
+        },
+        {
+          "key": "dung-beetle",
+          "span": 0.04130401372909546,
+          "near": 7428,
+          "far": 3060,
+          "parts": 8
+        },
+        {
+          "key": "burying-beetle",
+          "span": 0.024479655512922655,
+          "near": 6706,
+          "far": 2296,
+          "parts": 8
+        },
+        {
+          "key": "hister-beetle",
+          "span": 0.008772456519533442,
+          "near": 3436,
+          "far": 1758,
+          "parts": 1
+        },
+        {
+          "key": "darkling-beetle",
+          "span": 0.02637121786307109,
+          "near": 6046,
+          "far": 1998,
+          "parts": 7
+        },
+        {
+          "key": "mole-cricket",
+          "span": 0.04029680371284485,
+          "near": 5988,
+          "far": 2234,
+          "parts": 5
+        }
+      ]
+    },
+    "garden": {
+      "source": "Insect World",
+      "near": {
+        "file": "insects-garden.glb",
+        "bytes": 1399064,
+        "sha256": "ca7455b3c2f324a27372b114a40d2e59849d7462d6555b3c34ae19a3d3c311fa"
+      },
+      "far": {
+        "file": "insects-garden-far.glb",
+        "bytes": 542740,
+        "sha256": "ce542aaa72138f36e59a1b55ad4d3031ccf04faed5cce4045bab91f7e3046e36"
+      },
+      "entries": [
+        {
+          "key": "firefly",
+          "span": 0.01759294505789876,
+          "near": 7154,
+          "far": 2462,
+          "parts": 9
+        },
+        {
+          "key": "weevil",
+          "span": 0.042596262693405156,
+          "near": 6746,
+          "far": 2454,
+          "parts": 8
+        },
+        {
+          "key": "click-beetle",
+          "span": 0.03303040742874146,
+          "near": 8644,
+          "far": 2402,
+          "parts": 8
+        },
+        {
+          "key": "tortoise-beetle",
+          "span": 0.005650747120380402,
+          "near": 5408,
+          "far": 1752,
+          "parts": 8
+        },
+        {
+          "key": "blister-beetle",
+          "span": 0.02417274057865143,
+          "near": 6958,
+          "far": 1900,
+          "parts": 7
+        },
+        {
+          "key": "net-winged-beetle",
+          "span": 0.020499716401100158,
+          "near": 8286,
+          "far": 2938,
+          "parts": 8
+        },
+        {
+          "key": "leaf-beetle",
+          "span": 0.009013028144836425,
+          "near": 7314,
+          "far": 2442,
+          "parts": 7
+        },
+        {
+          "key": "shining-chafer",
+          "span": 0.02087689877486301,
+          "near": 7248,
+          "far": 3026,
+          "parts": 8
+        }
+      ]
+    },
+    "tropics": {
+      "source": "Insect World",
+      "near": {
+        "file": "insects-tropics.glb",
+        "bytes": 726036,
+        "sha256": "5e500df3792db888ce3e495fc39fef072c9b2f417ab26d4be83a84c3eb4fb5d0"
+      },
+      "far": {
+        "file": "insects-tropics-far.glb",
+        "bytes": 231964,
+        "sha256": "8dbe29c8c300550776850e4f733512368bf7dab6c1e4033ecca32cee9409c5ba"
+      },
+      "entries": [
+        {
+          "key": "hercules-beetle",
+          "span": 0.1609722661972046,
+          "near": 8644,
+          "far": 1682,
+          "parts": 8
+        },
+        {
+          "key": "goliath-beetle",
+          "span": 0.10537252902984619,
+          "near": 7728,
+          "far": 2548,
+          "parts": 8
+        },
+        {
+          "key": "orchid-mantis",
+          "span": 0.03793205857276916,
+          "near": 6638,
+          "far": 2418,
+          "parts": 2
+        },
+        {
+          "key": "dead-leaf-butterfly",
+          "span": 0.04874629431822372,
+          "near": 7142,
+          "far": 1772,
+          "parts": 6
+        }
+      ]
+    },
+    "shelter": {
+      "source": "Insect World",
+      "near": {
+        "file": "insects-shelter.glb",
+        "bytes": 502516,
+        "sha256": "1bbdb83970c0b35e83bb821561cdbcf5076c709bab3a3057149ecb77c838d74a"
+      },
+      "far": {
+        "file": "insects-shelter-far.glb",
+        "bytes": 170196,
+        "sha256": "6eff73e52604627d68fc13aa932454b69705a3beecd7b95bacd714554b5698c0"
+      },
+      "entries": [
+        {
+          "key": "termite-soldier",
+          "span": 0.008152872323989868,
+          "near": 5892,
+          "far": 1988,
+          "parts": 7
+        },
+        {
+          "key": "house-fly",
+          "span": 0.008749154147957561,
+          "near": 8600,
+          "far": 2258,
+          "parts": 4
+        },
+        {
+          "key": "cockroach",
+          "span": 0.025959473252296448,
+          "near": 6400,
+          "far": 1744,
+          "parts": 7
+        }
+      ]
+    },
+    "butterflies": {
+      "source": "animaJS",
+      "near": {
+        "file": "insects-butterflies.glb",
+        "bytes": 4192444,
+        "sha256": "0799202438337fbd190bb7f36392d498d0664ee614c666ebbd522f8979b1e550"
+      },
+      "far": {
+        "file": "insects-butterflies-far.glb",
+        "bytes": 375824,
+        "sha256": "4133eaef1af7d482057d1376dd60eea6fc557badfc8bd724d40a39e07e3cba41"
+      },
+      "entries": [
+        {
+          "key": "small-white",
+          "span": 0.046026933355712896,
+          "near": 14226,
+          "far": 956,
+          "parts": 5
+        },
+        {
+          "key": "brimstone",
+          "span": 0.058054436701965334,
+          "near": 14228,
+          "far": 956,
+          "parts": 5
+        },
+        {
+          "key": "orange-tip",
+          "span": 0.04402650351104736,
+          "near": 14232,
+          "far": 956,
+          "parts": 5
+        },
+        {
+          "key": "peacock",
+          "span": 0.05935315883789063,
+          "near": 13692,
+          "far": 946,
+          "parts": 5
+        },
+        {
+          "key": "small-tortoiseshell",
+          "span": 0.049225734956359866,
+          "near": 13691,
+          "far": 946,
+          "parts": 5
+        },
+        {
+          "key": "red-admiral",
+          "span": 0.058241614360046386,
+          "near": 13695,
+          "far": 950,
+          "parts": 5
+        },
+        {
+          "key": "common-blue",
+          "span": 0.030570649847412108,
+          "near": 21913,
+          "far": 976,
+          "parts": 5
+        },
+        {
+          "key": "meadow-brown",
+          "span": 0.04609300391235352,
+          "near": 13689,
+          "far": 948,
+          "parts": 5
+        },
+        {
+          "key": "old-world-swallowtail",
+          "span": 0.07637396196594239,
+          "near": 14234,
+          "far": 958,
+          "parts": 5
+        },
+        {
+          "key": "marbled-white",
+          "span": 0.05113480280151367,
+          "near": 13689,
+          "far": 944,
+          "parts": 5
+        },
+        {
+          "key": "comma",
+          "span": 0.04752222207336426,
+          "near": 13689,
+          "far": 948,
+          "parts": 5
+        },
+        {
+          "key": "speckled-wood",
+          "span": 0.04409781927642822,
+          "near": 13692,
+          "far": 944,
+          "parts": 5
+        }
+      ]
+    },
+    "lowlands": {
+      "source": "animaJS",
+      "near": {
+        "file": "insects-lowlands.glb",
+        "bytes": 1140308,
+        "sha256": "e579a9e7acfca53151648a3a937fb69f31743555f59afc850ecf7a3f2fc6736b"
+      },
+      "far": {
+        "file": "insects-lowlands-far.glb",
+        "bytes": 234988,
+        "sha256": "edc842e630a183f372e085571b107665f5c6005cd46ab589ed2325aaf040b3b1"
+      },
+      "entries": [
+        {
+          "key": "rose-chafer",
+          "span": 0.021417853043317794,
+          "near": 6095,
+          "far": 875,
+          "parts": 7
+        },
+        {
+          "key": "european-stag",
+          "span": 0.07206837032842636,
+          "near": 5180,
+          "far": 836,
+          "parts": 7
+        },
+        {
+          "key": "firebug",
+          "span": 0.013157545766830446,
+          "near": 4415,
+          "far": 670,
+          "parts": 7
+        },
+        {
+          "key": "garden-ant",
+          "span": 0.006186342747211457,
+          "near": 3300,
+          "far": 500,
+          "parts": 7
+        },
+        {
+          "key": "european-hornet",
+          "span": 0.03614873954400348,
+          "near": 4917,
+          "far": 569,
+          "parts": 5
+        },
+        {
+          "key": "red-mason-bee",
+          "span": 0.020604781540081985,
+          "near": 6583,
+          "far": 561,
+          "parts": 5
+        },
+        {
+          "key": "pond-skater",
+          "span": 0.04776853743600845,
+          "near": 2553,
+          "far": 217,
+          "parts": 7
+        },
+        {
+          "key": "great-green",
+          "span": 0.08125566069052148,
+          "near": 3312,
+          "far": 506,
+          "parts": 7
+        },
+        {
+          "key": "common-earwig",
+          "span": 0.025081359148025513,
+          "near": 3645,
+          "far": 428,
+          "parts": 7
+        }
+      ]
+    }
+  }
+}

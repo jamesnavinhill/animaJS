@@ -1,0 +1,85 @@
+{
+  "name": "animajs",
+  "version": "0.3.0",
+  "description": "Animated insects, birds, small mammals and amphibians for Three.js, WebGL 2 and WebGPU.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "homepage": "https://maxliebscher.github.io/animaJS/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maxliebscher/animaJS.git"
+  },
+  "bugs": {
+    "url": "https://github.com/maxliebscher/animaJS/issues"
+  },
+  "keywords": [
+    "three",
+    "threejs",
+    "webgpu",
+    "webgl2",
+    "procedural-animation",
+    "wildlife",
+    "birds",
+    "insects",
+    "gltf"
+  ],
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./loader": {
+      "types": "./src/loader.d.ts",
+      "import": "./src/loader.js"
+    },
+    "./ecology": {
+      "types": "./src/ecology.d.ts",
+      "import": "./src/ecology.js"
+    },
+    "./hunt": {
+      "types": "./src/hunt.d.ts",
+      "import": "./src/hunt.js"
+    },
+    "./assets/*": "./assets/*"
+  },
+  "files": [
+    "src",
+    "assets",
+    "docs",
+    "example/minimal.js",
+    "README.md",
+    "THIRD_PARTY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "node tools/server.mjs",
+    "build": "node tools/build.mjs",
+    "prepare:packs": "node tools/expand.mjs",
+    "prepare:animals": "node tools/fauna.mjs",
+    "gallery": "node tools/gallery.mjs",
+    "collection": "node tools/collection.mjs",
+    "test": "node --test test/*.test.mjs && tsc -p test/tsconfig.json",
+    "qa": "node tools/build.mjs && node tools/check.mjs",
+    "measure": "node tools/measure.mjs",
+    "regional": "node tools/regional.mjs",
+    "ecology": "node tools/ecology-check.mjs",
+    "batch": "node tools/batch-check.mjs",
+    "reel": "node tools/field-reel.mjs",
+    "motion": "node tools/motion.mjs",
+    "build:pages": "node tools/pages.mjs",
+    "check:pages": "node tools/check-pages.mjs"
+  },
+  "peerDependencies": {
+    "three": ">=0.185.1 <0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.185.0",
+    "esbuild": "0.25.12",
+    "playwright": "1.60.0",
+    "three": "0.185.1",
+    "typescript": "5.9.3"
+  }
+}

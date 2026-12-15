@@ -1,0 +1,145 @@
+import { animalSpecies, regionalAnimalKeys } from './animals.js'
+
+// Deliberately small, editable art-direction presets for Central Europe.
+// Evaluate when a tile or its weather changes, never once per animal draw.
+export const biomes=Object.freeze({
+  meadow:'Meadow',garden:'Garden',hedgerow:'Hedgerow',farmland:'Farmland',
+  woodland:'Woodland',pond:'Pond margin',river:'Riverbank',town:'Town',alpine:'Alpine slopes',
+})
+const locations={}
+const garden='garden hedgerow woodland town'
+const bloom='meadow garden hedgerow farmland'
+const edge='hedgerow woodland garden'
+const banks='pond river'
+const fields='farmland meadow hedgerow'
+const patch=(keys,places,layer,cycle='day',start=1,end=12)=>{
+  const biomes=Object.freeze(places.split(' '))
+  for(const key of keys.split(' ')) locations[key]=Object.freeze({biomes,layer,cycle,start,end})
+}
+patch('dragonfly damselfly',banks,'shore','sun',5,9)
+patch('pond-skater',banks,'water','day',3,10)
+patch('hoverfly bumblebee honeybee',bloom,'flowers','sun',3,10)
+patch('hawk-moth',bloom+' town','flowers','sun',4,10)
+patch('red-mason-bee',bloom,'flowers','sun',3,6)
+patch('ladybird',bloom,'grass','sun',3,10)
+patch('earwig common-earwig',edge+' farmland','litter','night',4,10)
+patch('house-fly','town garden farmland','ground','day',4,10)
+patch('cockroach','town','buildings','night')
+patch('peacock small-tortoiseshell brimstone comma',bloom+' woodland','flowers','sun',3,10)
+patch('small-white red-admiral',bloom,'flowers','sun',4,10)
+patch('orange-tip','meadow hedgerow garden woodland','flowers','sun',3,6)
+patch('common-blue old-world-swallowtail marbled-white meadow-brown',bloom,'flowers','sun',5,9)
+patch('speckled-wood','woodland hedgerow garden','flowers','sun',4,9)
+patch('rose-chafer','garden meadow hedgerow woodland','flowers','sun',5,9)
+patch('european-stag','woodland hedgerow garden','wood','dusk',5,8)
+patch('firebug garden-ant','garden hedgerow meadow woodland town','ground','day',3,10)
+patch('european-hornet','woodland garden hedgerow','canopy','day',4,10)
+patch('great-green',fields+' garden','grass','day',6,10)
+patch('glow-worm','meadow hedgerow woodland garden','grass','glow',6,7)
+patch('earthworm','garden meadow woodland hedgerow farmland pond river','soil','damp',3,11)
+patch('european-mole','meadow garden farmland woodland hedgerow','soil','any')
+patch('common-vole',fields,'grass','any')
+patch('common-shrew','hedgerow woodland garden meadow pond','litter','any')
+patch('edible-dormouse','woodland garden hedgerow','canopy','night',5,10)
+patch('common-frog','pond river woodland garden meadow hedgerow','shore','frog',3,10)
+patch('tree-frog','pond river hedgerow meadow','shrubs','frog',4,9)
+patch('marsh-frog',banks,'shore','frog',4,10)
+patch('fire-salamander','woodland river','litter','damp',3,10)
+patch('alpine-salamander','alpine','ground','damp',5,9)
+patch('robin blackbird blue-tit great-tit wren chaffinch',garden,'shrubs')
+patch('house-sparrow','town farmland garden hedgerow','buildings')
+patch('goldfinch',bloom+' town','shrubs')
+patch('yellowhammer linnet tree-sparrow pheasant',fields,'grass')
+patch('skylark','meadow farmland','grass')
+patch('white-wagtail','river pond meadow farmland town','ground')
+patch('starling',bloom+' town','canopy')
+patch('barn-swallow','farmland meadow pond river town','air','day',4,9)
+patch('great-spotted-woodpecker green-woodpecker nuthatch',edge,'wood')
+patch('jay song-thrush bullfinch',edge,'canopy')
+patch('wood-pigeon','woodland farmland town garden hedgerow','canopy')
+patch('cuckoo','woodland hedgerow pond meadow','canopy','day',4,8)
+patch('feral-pigeon','town','buildings')
+patch('collared-dove magpie carrion-crow','town garden farmland meadow hedgerow','canopy')
+patch('house-martin swift','town farmland river pond','air','day',4,9)
+patch('jackdaw black-redstart','town farmland alpine','buildings')
+patch('buzzard red-kite kestrel',fields+' town','air')
+patch('peregrine','town alpine river farmland','air')
+patch('sparrowhawk',garden,'air')
+patch('tawny-owl',garden,'canopy','night')
+patch('barn-owl',fields+' town','air','night')
+patch('eagle-owl','woodland alpine river','canopy','night')
+patch('white-stork','meadow farmland pond river','shore','day',3,9)
+patch('crane','pond river farmland meadow','shore')
+patch('grey-heron great-egret kingfisher',banks,'shore')
+patch('black-headed-gull cormorant',banks,'air')
+patch('common-tern',banks,'air','day',4,9)
+patch('mallard mute-swan greylag-goose canada-goose coot moorhen great-crested-grebe tufted-duck',banks,'water','any')
+export const habitatRules=Object.freeze(locations)
+
+const seasonMonths={spring:5,summer:7,autumn:9,winter:1}
+function readSite(site) {
+  const {biome,hour=14,season='summer',weather='sun',sunrise=6,sunset=19}=site
+  const month=site.month??seasonMonths[season]
+  if(!Object.hasOwn(biomes,biome)||!['sun','cloud','rain'].includes(weather)||
+    !Number.isInteger(month)||month<1||month>12||!Number.isFinite(hour)||hour<0||hour>=24||
+    !(sunrise>=0&&sunrise<sunset&&sunset<=24)||!Number.isFinite(sunrise+sunset))
+    throw new RangeError('Expected a biome, local hour, weather and season or month')
+  const nearWater=site.nearWater??(biome==='pond'||biome==='river')
+  const wet=site.moisture??(weather==='rain'?0.94:nearWater?0.79:weather==='cloud'?0.51:0.28)
+  const cover=site.cover??(biome==='woodland'||biome==='hedgerow'?0.85:0.33)
+  if(!(wet>=0&&wet<=1&&cover>=0&&cover<=1&&Number.isFinite(wet+cover)))
+    throw new RangeError('Moisture and cover must be between zero and one')
+  return {biome,month,nearWater,wet,cover,rain:weather==='rain',bright:weather==='sun',
+    night:hour>=sunset||hour<sunrise,dusk:hour>=sunset-1&&hour<sunset+3,
+    flowers:site.flowers!==false,lit:!!site.artificialLight}
+}
+
+function inactive(key,rule,s) {
+  if(!rule) return 'Outside the regional collection'
+  if(!rule.biomes.includes(s.biome)) return 'Different biome'
+  if(s.month<rule.start||s.month>rule.end) return 'Out of season'
+  if((rule.layer==='water'||rule.layer==='shore'&&['river','pond'].includes(s.biome)||
+    ['dragonfly','damselfly','tree-frog','marsh-frog'].includes(key))&&!s.nearWater) return 'Needs nearby water'
+  if(rule.layer==='flowers'&&!s.flowers) return 'No flowers available'
+  switch(rule.cycle) {
+    case 'day':
+    case 'sun':
+      if(s.night) return 'Active by day'
+      if(s.rain&&(rule.cycle==='sun'||key==='kestrel')) return 'Sheltering from rain'
+      break
+    case 'night':
+      if(!s.night) return 'Active after sunset'
+      break
+    case 'dusk':
+      if(!s.dusk) return 'Active around dusk'
+      if(s.rain) return 'Sheltering from rain'
+      break
+    case 'glow':
+      if(!s.night) return 'Waiting for sunset'
+      if(s.lit) return 'Too much artificial light'
+      if(s.rain) return 'Sheltering from rain'
+      break
+    case 'frog':
+      if(!s.nearWater&&s.wet<0.63&&!s.rain) return 'Needs damp ground'
+      if(!s.nearWater&&s.bright&&!s.night&&s.cover<0.56) return 'Needs shade or water'
+      break
+    case 'damp':
+      if(!s.rain&&s.wet<0.62) return 'Waiting for damp soil'
+      if(!s.rain&&!s.night&&s.bright&&s.cover<0.72) return 'Waiting for shade'
+      break
+  }
+  return null
+}
+
+/** Use before loading a pack. No model or renderer is needed. */
+export function animalActivity(key,site) {
+  if(!Object.hasOwn(animalSpecies,key)) throw new RangeError('Unknown animal')
+  const rule=habitatRules[key]
+  const reason=inactive(key,rule,readSite(site))
+  return {active:reason===null,reason,layer:rule?.layer??null}
+}
+
+export function selectAnimals(site) {
+  const sample=readSite(site)
+  return regionalAnimalKeys.filter(key=>!inactive(key,habitatRules[key],sample))
+}

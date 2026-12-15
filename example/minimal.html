@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>animaJS · Minimal host</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body{margin:0;background:#d9e3de;color:#1c3229;font:15px system-ui}
+    canvas{display:block;width:100vw;height:100dvh}
+    nav{position:fixed;inset:auto 0 0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;padding:24px}
+    button{border:0;border-radius:22px;padding:9px 16px;font:inherit;background:#183c30;color:#fff;cursor:pointer}
+    output{font-variant-numeric:tabular-nums}
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "../node_modules/three/build/three.module.js",
+      "three/addons/": "../node_modules/three/examples/jsm/"
+    }}
+  </script>
+</head>
+<body>
+  <canvas aria-label="Three insects on a neutral test plot"></canvas>
+  <nav><button id="pause">Pause</button><button id="view">Overview</button><output></output></nav>
+  <script type="module" src="./minimal.js"></script>
+</body>
+</html>

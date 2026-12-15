@@ -1,0 +1,250 @@
+:root {
+  color-scheme: dark;
+  --ink: #f7f5eb;
+  --amber: #ffda7c;
+  --glass: rgba(15, 26, 22, .7);
+  --edge: rgba(255,255,255,.16);
+  --pad: clamp(20px, 3.35vw, 72px);
+  font: 15px/1.35 "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: #101915;
+}
+* { box-sizing: border-box }
+[hidden], .symbols { display: none !important }
+body { margin: 0; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden }
+.clean { grid-template-rows: 1fr }
+.clean header,.clean footer,.clean main::before,.clean .caption,.clean .lens { display: none }
+button, select, input { font: inherit; color: inherit; cursor: pointer; accent-color: var(--amber) }
+button { background: none; padding: 0; border: 0 }
+button:hover { color: white; background: #ffffff19 }
+button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px }
+svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; pointer-events: none }
+main { position: relative; isolation: isolate; overflow: hidden; background: #30402e }
+#canvas { width: 100%; height: 100%; display: block; cursor: grab; outline: 0; touch-action: none }
+#canvas:active { cursor: grabbing }
+main::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, #09191294, transparent 22%, transparent 58%, #091410a8), radial-gradient(ellipse at 60% 48%, transparent 48%, #06130c4d 95%); pointer-events: none }
+#loading { position: absolute; inset: 42% 12% auto; text-align: center; padding: 20px; white-space: pre-line; font-size: 15px; z-index: 4 }
+header, .caption, .lens, aside { position: absolute; z-index: 2 }
+header { top: clamp(18px, 3.6vh, 44px); left: var(--pad); right: var(--pad); display: grid; align-items: center; grid-template-columns: 1fr auto 1fr; gap: 18px }
+.brand, .tools, .icon, .tabs, .kicker, footer, .transport, .species, .species button, .line, .section { display: flex; align-items: center }
+.brand { gap: 12px; justify-self: start; text-decoration: none; color: #fffef1; font: 28px Georgia, serif; letter-spacing: -.8px; text-shadow: 0 2px 6px #051c1442 }
+.brand svg { width: 39px; height: 39px; color: var(--amber); transform: rotate(-23deg); stroke-width: 1.45 }
+.brand small { padding-left: 1px; align-self: flex-start; margin-top: 6px; font: 500 11px/1.4 "Segoe UI", sans-serif; letter-spacing: .06em; opacity: .65 }
+.tools { justify-self: end; gap: 10px }
+.icon { justify-content: center; width: 42px; height: 42px; border-radius: 50%; flex: none }
+.tools .icon, .tabs { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(14px) }
+.tools .icon:hover, .tools [aria-expanded=true] { background: #3b4e43 }
+.tabs { border-radius: 40px; padding: 4px; gap: 2px }
+.tabs button { font-size: 14px; padding: 9px 18px; border-radius: 27px; color: #e4e6dc; font-weight: 500 }
+.tabs button[aria-pressed=true] { color: #192119; background: #f6f1db }
+.caption { left: var(--pad); bottom: clamp(32px, 6.4vh, 82px); pointer-events: none; text-shadow: 0 3px 22px #05110055 }
+.kicker { gap: 13px; font-size: 12px; letter-spacing: .16em; font-weight: 600; color: var(--amber); text-transform: uppercase }
+.kicker i { background: currentColor; width: 30px; height: 1px; opacity: .8 }
+h1 { margin: 14px 0 6px -3px; font: 400 clamp(50px, 5.4vw, 94px)/1.07 Georgia, serif; letter-spacing: -.045em }
+#latin { margin: 0; opacity: .87; font: italic 22px/1.3 Georgia, serif }
+#activate { margin-top: 12px; pointer-events: auto; padding: 8px 14px; border: 1px solid var(--edge); border-radius: 24px; background: var(--glass) }
+.lens { right: var(--pad); bottom: clamp(32px, 6.4vh, 82px) }
+#activities { position: absolute; z-index: 2; top: clamp(84px, 10.1vh, 114px); right: var(--pad) }
+#activities button { font-size: 13px; padding: 7px 14px }
+.clean #activities { display:none }
+@media(max-width:780px) {
+  #activities { top:66px }
+  #activities button { font-size:12px; padding:6px 9px }
+}
+@media(max-width:370px) { #activities { top:110px } }
+@media(max-height:530px) and (orientation:landscape) {
+  #activities { top:52px }
+  #activities button { padding:4px 8px }
+}
+.lens svg { margin: 0 9px 0 13px; opacity: .78 }
+footer { background: #101915; justify-content: space-between; gap: 5vw; padding: 0 var(--pad) env(safe-area-inset-bottom); border-top: 1px solid #ffffff0f }
+.species { gap: 12px }
+.species button { gap: 10px; white-space: nowrap; height: clamp(78px, 10.1vh, 108px); padding: 0 19px; color: #b8c2b9; border-bottom: 3px solid transparent; font-weight: 500; font-size: 15px }
+.species svg { width: 33px; height: 33px }
+.species button:first-child { padding-left: 6px }
+.species button[aria-pressed=true] { border-color: var(--amber); color: var(--amber) }
+.transport { gap: 17px; width: min(670px, 52%); min-width: 0 }
+#replay { color: #a7b6ab; width: 31px }
+#pause { width: 45px; height: 45px; color: #19231b; background: var(--amber) }
+#pause:hover { background: #ffefbf }
+input[type=range] { appearance: none; width: 100%; margin: 0; height: 24px; background: transparent; min-width: 0 }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(to right, var(--amber) var(--progress,0%), #ffffff38 var(--progress,0%)) }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4.5px; background: var(--amber); border-radius: 50% }
+#timeText, #speed, output, dd { font-variant-numeric: tabular-nums }
+#timeText { flex: none; color: #ced7cf; font-size: 14px; width: 50px }
+#speed { min-width: 51px; border: 1px solid var(--edge); border-radius: 8px; padding: 6px 5px; font-size: 14px; font-weight: 500 }
+aside { z-index: 3; top: clamp(82px, 12vh, 110px); right: var(--pad); width: min(320px, calc(100vw - 32px)); max-height: calc(100% - 122px); overflow: auto; padding: 14px 22px 20px; border: 1px solid var(--edge); background: #112019f5; border-radius: 17px; box-shadow: 0 18px 55px #041e1260; font-size: 14px; scrollbar-width: thin }
+.section, .line { justify-content: space-between; gap: 16px }
+.section { min-height: 46px; margin-bottom: 6px }
+.section strong { font: 22px/1.25 Georgia, serif }
+.section + label { margin-top: 2px }
+aside label { display: block; margin: 9px 0 }
+aside output { float: right; color: var(--amber) }
+aside input[type=checkbox] { width: 17px; height: 17px }
+aside select, .action { background: #ffffff0d; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 7px }
+aside option { background: #192a24 }
+.action { width: 100%; margin: 4px 0 10px; padding: 10px; color: var(--amber) }
+#studies { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-bottom:12px }
+#studies button { font-size:13px; padding:9px 5px; background:#fff1; border-radius:8px }
+#studies button:hover { color:var(--amber); background:#fff2 }
+#fieldControls { padding-left:10px; border-left:1px solid #ffda7c65; font-size:13px }
+#fieldControls select { max-width:142px }
+#status { letter-spacing:0.11em }
+#viewer.hunting #activities { top:clamp(84px,10.1vh,114px) }
+@media (max-width: 470px) { #viewer.hunting #activities { top:112px; left:var(--pad); right:auto } }
+@media (max-height: 530px) and (orientation: landscape) { #viewer.hunting #activities { top:52px } }
+#close { font-size: 24px; margin-right: -10px }
+dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 9px; border-top: 1px solid var(--edge); padding-top: 12px; font-size: 13px }
+dt { color: #b9c9bd } dd { margin: 0; text-align: right }
+a { font-size: 12px; color: #bbccb7; text-underline-offset: 3px }
+#backend { color: var(--amber); font-size: 14px }
+dialog { max-width: min(680px, 94vw); max-height: 85dvh; border: 1px solid var(--edge); border-radius: 16px; background: #101915; color: var(--ink); padding: 26px }
+dialog::backdrop { background: #06120dba }
+dialog form { text-align: right }
+dialog button { padding: 7px 12px; color: var(--amber) }
+dialog pre { font-size: 12px; line-height: 1.6; white-space: pre-wrap }
+#catalog { padding: 14px 20px 18px; width: min(1000px, 94vw); max-width: 94vw; overflow: hidden }
+#catalog[open] { display: flex; flex-direction: column }
+#catalog .section, .filters, #catalog small { flex: none }
+#catalog .section strong { font-size: 28px }
+#catalog small { display: block; margin-top: 12px; color: #b7c8bb; font-size: 12px }
+#found { margin-right: auto; font-size: 13px; color: var(--amber); white-space: nowrap }
+.filters { display: flex; align-items: center; gap: 12px; margin: 8px 0 17px }
+.filters input,.filters select { background: #22332b; border: 1px solid var(--edge); padding: 10px 12px; border-radius: 9px; font-size: 14px }
+.filters input { min-width: 0; flex: 1; cursor: text }
+.filters input::placeholder { color: #bac6bb }
+#catalogList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(261px, 100%), 1fr)); gap: 7px; overflow-y: auto; scrollbar-width: thin; padding: 3px 7px 3px 3px; align-content: start; overscroll-behavior: contain }
+#catalogList button { display: flex; padding: 6px; align-items: center; text-align: left; gap: 12px; font-size: 15px; border: 1px solid var(--edge); border-radius: 11px; color: var(--ink) }
+#catalogList button[aria-pressed=true] { border-color: var(--amber); background: #ffda7c0e }
+#catalogList i { display: block; flex: none; width: 96px; height: 72px; background: #b7c6b8 url("./atlas.webp") no-repeat; border-radius: 7px }
+#catalogList em { display: block; color: #bbcbbb; margin-top: 3px; font: italic 15px/1.25 Georgia, serif }
+#empty { color: var(--amber); padding: 15px 0 }
+#dismiss { font-size: 24px }
+#more { padding: 0 12px }
+#more svg { width: 21px; height: 21px; display: block }
+#more span { font-size: 13px; color: var(--amber) }
+.long-name { font-size: clamp(32px, 4vw, 75px) }
+@media (max-width: 1120px) {
+  footer, .transport { gap: 12px }
+  .species { gap: 4px }
+  .species button { padding: 0 10px; gap: 6px; font-size: 14px }
+  .species svg { width: 27px }
+  .tabs button { padding: 8px 13px }
+  .brand { gap: 7px; font-size: 24px }
+  .brand svg { width: 34px }
+  .tools { gap: 6px }
+  .tools .icon { width: 38px; height: 38px }
+}
+@media (min-width: 781px) and (max-width: 870px) {
+  h1 { font-size: 37px }
+  h1.long-name { font-size: 28px }
+  .caption { max-width: calc(100vw - 2*var(--pad) - 370px) }
+  .lens svg { display: none }
+  .lens button { padding-inline: 10px }
+  #replay { display:none }
+}
+@media (max-width: 780px) {
+  header { grid-template-columns: 1fr auto; gap: 12px; top: 14px }
+  .worlds { grid-column: 1 / -1; grid-row: 2; justify-self: start }
+  .worlds button { padding: 6px 14px; font-size: 13px }
+  footer { flex-direction: column; padding: 0 var(--pad) max(10px, env(safe-area-inset-bottom)); gap: 6px }
+  .species, .transport { width: 100%; justify-content: space-between }
+  .species button { height: 53px; padding: 0 6px; gap: 4px }
+  .species svg { width: 25px }
+  .caption { bottom: 76px }
+  .kicker { font-size: 10px }
+  h1 { font-size: clamp(36px, 10vw, 48px); margin: 7px 0 3px -1px }
+  .long-name { font-size: clamp(25px, 8vw, 45px); max-width: 90vw }
+  #latin { font-size: 17px }
+  .lens { bottom: 16px; left: var(--pad); right: auto }
+  .lens button { font-size: 13px; padding: 7px 12px }
+  .lens svg { width: 17px; margin: 0 6px 0 10px }
+  #pause { width: 38px; height: 38px }
+  #speed { min-width: 44px }
+  #panel { top: 65px; max-height: calc(100% - 79px); right: 16px }
+  #more { padding: 0 5px }
+}
+@media (max-width: 485px) {
+  #catalogList { grid-template-columns: 1fr }
+  #catalog { padding: 9px 12px 13px }
+  #catalog .section { gap: 8px }
+  #catalog .section strong { font-size: 23px }
+  #catalogList button { padding: 5px; gap: 9px }
+  #catalogList i { width: 80px; height: 60px }
+  .filters { flex-wrap: wrap; gap: 7px; margin-bottom: 10px }
+  .filters input, .filters select { width: 100%; flex: auto; padding: 8px }
+  #more span { display: none }
+  .species button { font-size: 12px; padding-inline: 2px; gap: 3px }
+  .species svg { width: 20px }
+  .lens button { padding-inline: 10px }
+}
+@media (max-width: 410px) {
+  :root { --pad: 14px }
+  .brand small, .lens svg { display: none }
+  .species button { font-size: 13px; padding-inline: 3px }
+  .transport { gap: 9px }
+  .species svg { width: 21px }
+  .tabs button { padding-inline: 10px }
+  .species button { font-size: 12px; gap: 4px }
+}
+@media (max-width: 350px) { .species svg { display: none } }
+@media (max-width: 485px) and (max-height: 640px) {
+  .caption { bottom: 60px }
+  .kicker { font-size: 9px; text-shadow: 0 1px 5px #1c1709 }
+  .lens { bottom: 10px }
+  h1 { font-size: 31px; margin-block: 4px 1px }
+  #latin { font-size: 15px }
+  main::before { background: linear-gradient(180deg, #09191294, transparent 22%, transparent 58%, #091410db) }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  #catalog { max-height: 96dvh; padding-block: 4px 8px }
+  #catalog .section { min-height: 32px; margin-bottom: 0 }
+  #catalog .section strong { font-size: 22px }
+  #catalog small { display: none }
+  .filters { margin: 0 0 7px }
+  header { top: 8px; grid-template-columns: 1fr auto 1fr }
+  .worlds { grid-column: 2; grid-row: 1 }
+  .tools, .species { gap: 2px }
+  .brand span,.brand small,.species svg,.lens svg,#replay { display: none }
+  .caption, .lens { bottom: 12px; left: auto; right: var(--pad) }
+  .caption { left: var(--pad); right: auto }
+  h1 { font-size: 30px; margin: 5px 0 }
+  h1.long-name { font-size: clamp(20px, 3.8vw, 30px) }
+  #latin,.kicker { font-size: 12px }
+  footer { flex-direction: row; padding-bottom: 0 }
+  .species { width: auto }
+  .species button { height: 58px; font-size: 13px }
+  .transport { width: 49%; gap: 10px }
+  #pause { width: 34px; height: 34px }
+  .tabs button { padding: 6px 9px; font-size: 12px }
+  #panel { top: 54px; max-height: calc(100% - 60px) }
+}
+@media (max-width: 660px) and (max-height: 530px) and (orientation: landscape) {
+  .caption { max-width: calc(100vw - 308px) }
+  .species button { font-size: 12px; padding-inline: 3px }
+  #more span { display: none }
+  .transport { width: 43%; gap: 7px }
+  h1 { font-size: 25px }
+}
+@media (min-width: 781px) and (max-width: 980px) {
+  .species button { padding: 0 6px; font-size: 13px }
+  .species svg { width: 21px }
+  .transport { gap: 8px }
+}
+@media (max-width: 540px) and (orientation: portrait) {
+  .species button { flex-direction: column; justify-content: center; gap: 1px; font-size: 11px; padding: 0 2px }
+  .species svg { display: block; width: 24px; height: 24px }
+  #more { gap: 2px; padding: 0 4px }
+  #more span { font-size: 11px }
+}
+@media (max-width: 350px) and (orientation: portrait) {
+  .species { gap: 2px }
+  .species button { font-size: 10px }
+  .species button:first-child { padding-left: 0 }
+  #more { padding: 0 }
+}
+@media (max-width: 670px) and (max-height: 530px) and (orientation: landscape) {
+  .species button { flex-direction: column; justify-content: center; gap: 1px; font-size: 10px; padding: 0 2px }
+  .species svg { display: block; width: 24px; height: 24px }
+  #more { padding: 0 3px }
+}

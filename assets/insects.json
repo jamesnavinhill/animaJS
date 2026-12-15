@@ -1,0 +1,167 @@
+{
+  "revision": "f140a541239c16ac70fe774d077d4d1d8083a9dd",
+  "source": "https://github.com/xr843/insect-world.git",
+  "notice": "credits/InsectWorld.txt",
+  "inputs": {
+    "near": "e19da1d36c90ca106593cb258d0a876a3a8073baf64746df862ea0f9bff046bb",
+    "far": "fc7c4b79c6d30098ee4bd8b5971d98917258fc50e941c601b52241d098bb4cf3"
+  },
+  "report": [
+    {
+      "key": "dragonfly",
+      "span": 0.085,
+      "triangles": 15714,
+      "parts": {
+        "body": 5998,
+        "foreL": 2514,
+        "foreR": 2514,
+        "hindL": 2344,
+        "hindR": 2344
+      },
+      "fieldTriangles": 2109,
+      "fieldParts": {
+        "body": 1941,
+        "foreL": 42,
+        "foreR": 42,
+        "hindL": 42,
+        "hindR": 42
+      }
+    },
+    {
+      "key": "damselfly",
+      "span": 0.04,
+      "triangles": 6326,
+      "parts": {
+        "body": 3866,
+        "foreL": 614,
+        "foreR": 614,
+        "hindL": 616,
+        "hindR": 616
+      },
+      "fieldTriangles": 1628,
+      "fieldParts": {
+        "body": 1508,
+        "foreL": 30,
+        "foreR": 30,
+        "hindL": 30,
+        "hindR": 30
+      }
+    },
+    {
+      "key": "hoverfly",
+      "span": 0.015,
+      "triangles": 6940,
+      "parts": {
+        "body": 6024,
+        "foreL": 458,
+        "foreR": 458
+      },
+      "fieldTriangles": 1892,
+      "fieldParts": {
+        "body": 1832,
+        "foreL": 30,
+        "foreR": 30
+      }
+    },
+    {
+      "key": "bumblebee",
+      "span": 0.025,
+      "triangles": 7620,
+      "parts": {
+        "body": 5864,
+        "foreL": 458,
+        "foreR": 458,
+        "hindL": 420,
+        "hindR": 420
+      },
+      "fieldTriangles": 1502,
+      "fieldParts": {
+        "body": 1382,
+        "foreL": 30,
+        "foreR": 30,
+        "hindL": 30,
+        "hindR": 30
+      }
+    },
+    {
+      "key": "hawk-moth",
+      "span": 0.056,
+      "triangles": 9682,
+      "parts": {
+        "body": 7870,
+        "foreL": 454,
+        "foreR": 454,
+        "hindL": 452,
+        "hindR": 452
+      },
+      "fieldTriangles": 1534,
+      "fieldParts": {
+        "body": 1414,
+        "foreL": 30,
+        "foreR": 30,
+        "hindL": 30,
+        "hindR": 30
+      }
+    },
+    {
+      "key": "ground-beetle",
+      "span": 0.039,
+      "triangles": 8466,
+      "parts": {
+        "body": 6338,
+        "legs0": 1068,
+        "legs1": 1060
+      },
+      "fieldTriangles": 2042,
+      "fieldParts": {
+        "body": 1062,
+        "legs0": 492,
+        "legs1": 488
+      }
+    },
+    {
+      "key": "whirligig-beetle",
+      "span": 0.01,
+      "triangles": 5204,
+      "parts": {
+        "body": 3714,
+        "legs0": 748,
+        "legs1": 742
+      },
+      "fieldTriangles": 1630,
+      "fieldParts": {
+        "body": 878,
+        "legs0": 376,
+        "legs1": 376
+      }
+    },
+    {
+      "key": "caddisfly",
+      "span": 0.031,
+      "triangles": 4908,
+      "parts": {
+        "body": 3932,
+        "foreL": 324,
+        "foreR": 324,
+        "hindL": 164,
+        "hindR": 164
+      },
+      "fieldTriangles": 1248,
+      "fieldParts": {
+        "body": 1128,
+        "foreL": 30,
+        "foreR": 30,
+        "hindL": 30,
+        "hindR": 30
+      }
+    }
+  ],
+  "file": "insects.glb",
+  "sha256": "3fa111393449c9ae6e23ad621c4f5ce3ac396204a89d4a97a17cce4b1d8d634f",
+  "bytes": 1799156,
+  "distant": {
+    "file": "insects-far.glb",
+    "sha256": "0e34d4f65f4a1e57903f2fb450233a33925adca1ad4fcb159b858e9acddc3c7f",
+    "bytes": 385084
+  }
+}
