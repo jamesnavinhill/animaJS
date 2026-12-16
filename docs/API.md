@@ -1,6 +1,6 @@
 # animaJS API
 
-[Open the lab](https://maxliebscher.github.io/animaJS/) · [All animals](https://maxliebscher.github.io/animaJS/?catalog&pause) · [Minimal scene](https://maxliebscher.github.io/animaJS/example.html)
+[Open the lab](https://maxliebscher.github.io/animaJS/) · [Living habitats](WILDLIFE.md) · [All animals](https://maxliebscher.github.io/animaJS/?catalog&pause) · [Minimal scene](https://maxliebscher.github.io/animaJS/example.html)
 
 [![A dragonfly, a bumblebee and a ground beetle](media/field.webp)](https://maxliebscher.github.io/animaJS/?camera=ride)
 
@@ -8,17 +8,23 @@ The [declarations](../src/index.d.ts) describe the core. It imports Three.js and
 
 ## Animal catalogue
 
-`animalSpecies` contains 151 immutable records with `key`, `kind`, `name`, `latin`, `pack` and `motion`. `animalPacks` gives 21 display labels, `animalPackFiles(pack)` returns the near and far filenames, and `birdKeys` selects the 56 bird entries. Bird records also give `length`, `span` in metres, `beat` in display cycles per second, `profile`, `habitat` and the default `activity`. The 84-key `insectSpecies` table is retained for existing hosts. Use the animal table to include the common glow-worm.
+`animalSpecies` contains 171 immutable records with `key`, `kind`, `name`, `latin`, `pack` and `motion`. `animalPacks` gives 27 display labels, `animalPackFiles(pack)` returns the near and far filenames, and `birdKeys` selects the 56 bird entries. Bird records also give `length`, `span` in metres, `beat` in display cycles per second, `profile`, `habitat` and the default `activity`. The 84-key `insectSpecies` table is retained for existing hosts. Use the animal table to include the glow-worm, house mosquito and plumed midge.
 
-`animalLibrary(nearGltf, farGltf?)` and `loadAnimalWorld(nearUrl, farUrl?, manager?)` use the same validated format as the insect entry points below. `loadAnimalPack(baseFolder, pack, manager?)` resolves the pair for any of the 21 packs. Load one map per required pack and share its models. The ten [additional packs](../assets/animals.json) are as follows.
+`animalLibrary(nearGltf, farGltf?)` and `loadAnimalWorld(nearUrl, farUrl?, manager?)` use the same validated format as the insect entry points below. `loadAnimalPack(baseFolder, pack, manager?)` resolves the pair for any of the 27 packs. Load one map per required pack and share its models. The 16 [additional packs](../assets/animals.json) are as follows.
 
 | Pack | Count | Motion |
 | --- | ---: | --- |
 | `litter` | 2 | A wingless female glow-worm raises its abdomen. An earthworm alternates extension and contraction along 24 sections. |
-| `mammals` | 4 | European mole, common vole, common shrew and edible dormouse, with foot targets, pauses, head and tail motion |
+| `mammals` | 5 | European mole, common vole, common shrew, wood mouse and edible dormouse, with foot targets, pauses, head and tail motion |
 | `amphibians` | 5 | Three leaping frogs with solved hind legs and two walking salamanders with flexible tails |
 | `hedges`, `farmland`, `treetops`, `streets` | 32 | Garden, field, woodland and town birds |
 | `raptors`, `riverside`, `waterbirds` | 24 | Raptors and owls, river birds and swimmers |
+| `carnivores` | 2 | Domestic cat and red fox with articulated paws, spine, head, ears, jaw and tail |
+| `woodlandEdge` | 4 | Squirrel, hedgehog, hare and rabbit with separate bounding and walking cycles |
+| `reptiles` | 6 | Two walking lizards, the legless slow worm and three snakes with travelling bends |
+| `freshwater` | 2 | Roach and stickleback with articulated spines, fins and tails |
+| `gastropods` | 2 | Roman snail and red slug with rhythmic foot contraction and retractable feelers |
+| `twilight` | 3 | Common house mosquito, plumed midge and common pipistrelle |
 
 ### Sample an animal
 
@@ -28,6 +34,9 @@ The [declarations](../src/index.d.ts) describe the core. It imports Three.js and
 | --- | --- | --- |
 | Original 84 | See [motion factories](#motion-factories) | The named insect factories are still available. |
 | `litter`, `mammals`, `amphibians` | `ground` | A local surface with metre coordinates. A mammal can also follow `path(seconds, outVector2)`. |
+| `carnivores`, `woodlandEdge`, `reptiles`, `gastropods` | `ground` | Use a continuous `path(seconds, outVector2)` for host-directed movement. |
+| `freshwater` | `water` | Coordinates follow the chart. The fish swim below it. |
+| `twilight` | `ground` or `water` | The height reference and optional path follow the local surface. |
 | Bird `flight` | `ground` | A smooth height reference, optional `path(seconds, outVector2)` and wind. The hand rotates about the moving wrist. |
 | Bird `perch` | `perch(frame)` | A socket under the feet. An unavailable branch returns a null pose. |
 | Bird `ground` | `ground` | The two feet follow local grade independently and keep the animated step height. |
@@ -39,6 +48,39 @@ Supply `bed` as a surface using the same metre coordinates as `water`, for examp
 Every bird supports `flight` and the one activity named by its `habitat`. Omit `activity` for the default. The lab's **Flock** places 18 independent flight samplers under a shared heading. A game can supply its own flock paths. Swimming and flying are separate poses. The swan has a continuous flight profile and a curved display neck with a shared breast ring in water. These activity selectors do not interpolate take-off and landing. The lab's ripples, perches, glowing halo and close-up lighting are optional host effects.
 
 `makeAnimalView` and `makeAnimalGroup` follow the [camera pass](#submit-a-camera-pass) below. Use a longer `maxDistance` and fewer `nearSpans` for birds than for insects. The lab uses 120 m and six spans for birds. The host can cull whole cells before evaluating poses. Keep population updates independent of the camera.
+
+### Cat and fox motion
+
+The `carnivores` pack supports `walk`, `stalk`, `trot`, `run`, `jump`, `sit`, `groom`, `sleep` and `idle`. Pass the activity when creating the sampler or supply `gait` per sample. The four moving cycles have different phase offsets, support intervals and paw clearance. A joint chain follows the shoulders and hips. The jump includes a crouch, push, ballistic flight, front paw contact and hind paw recovery. See the [movement references](../THIRD_PARTY.md#motion-references).
+
+```js
+import { makeAnimalMotion, makeSurface } from 'animajs'
+import { loadAnimalPack } from 'animajs/loader'
+
+const pair = await loadAnimalPack('/animals', 'carnivores')
+const walk = makeAnimalMotion({
+  model: pair.get('domestic-cat'), ground: makeSurface(), activity: 'walk',
+  path: (seconds, out) => out.set(0.53 * seconds, 0)
+})
+const pose = walk({ seconds: 0.45 })
+```
+
+Use local metres in the two coordinates of `path`. The sampler reads neighbouring timestamps, including before zero, to place the feet. A host that already integrates a pounce can pass `jumpPhase` (0 at takeoff, 1 at landing) and a positive `jumpSeconds` for the airborne interval. The sampler supplies the vertical arc. The [simulation adapter](WILDLIFE.md#render-a-tile) handles this integration and blends changes of gait. See [the jump](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=jump&t=0.52) or [a live stalk](https://maxliebscher.github.io/animaJS/?living=cat).
+
+### Optional close detail
+
+```js
+import { addCloseDetail } from 'animajs/detail'
+import { makeAnimalGroup, makeAnimalView } from 'animajs'
+
+const cat = addCloseDetail(pair.get('domestic-cat'), { density: 1 })
+const cats = makeAnimalGroup(scene, cat, 4, { batchFar: true })
+const view = makeAnimalView({ closeSpans: 3.65, nearSpans: 19, maxDistance: 60 })
+```
+
+Call `addCloseDetail` once **before** creating any groups for that model. It returns the model, with a generated close level on supported bird and mammal rigs. Repeating the call reuses it. A distant-only model or a model of another kind is unchanged. Density is a multiplier in (0, 2]. The fibre and feather triangles share their base geometry's draw, including joint weights where needed. Generate this level only for animals likely to approach the camera. Release it with the original library.
+
+With paired files, the view switches to the far level beyond `nearSpans × model.span`. Inside `closeSpans × model.span` it uses the optional close level if present. Set `closeSpans: 0` to disable it. `stats.close` is part of `stats.near`, so `near + far === visible`. A cat uses 1,810 triangles at distance, 33,940 at standard detail or 45,480 with the full coat. Each uses one draw for an individual. Compare [automatic](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=walk&panel), [standard](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=walk&detail=standard&panel) and [far](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=walk&detail=far&panel) in the lab.
 
 ### Load just the distant models
 
@@ -69,9 +111,11 @@ Here `paths` contains 18 functions with the [bird path signature](#sample-an-ani
 
 `makeAnimalGroup(parent, model, capacity, { batchFar: true })` optionally combines compatible distant opaque parts with the same standard material. Each slot is a rigid bone using the original placement matrix. Its index range follows the active part counts. Close meshes, transparent parts, the swan's display neck and mantle, and folding webbed feet keep their instanced draws. A combined mesh needs additional storage proportional to the requested capacity. Groups fall back to instancing above 65,534 vertices or 240 joints per material, and for materials with fewer than three eligible parts. Keep the default for dense single-species colonies until measured. See [WebGPU measurements](VALIDATION.md#distant-draws).
 
+Distant weighted skins can also share a draw. The group allocates a block on demand, with up to 16 animals, 240 joints and 65,534 vertices per block. Each animal still has its own pose. A partial block draws only its occupied indices. The close and standard skins each use one draw per visible animal.
+
 ## Choose a site
 
-The [optional ecology module](../src/ecology.js) imports no renderer or GLB loader. Query it when streaming a tile, when conditions change or at scheduled activity boundaries. The 98 keys in `regionalAnimalKeys` have explicit presets in `habitatRules`. Other keys stay available in the manual catalogue.
+The [optional ecology module](../src/ecology.js) imports no renderer or GLB loader. Query it when streaming a tile, when conditions change or at scheduled activity boundaries. The 118 keys in `regionalAnimalKeys` have explicit presets in `habitatRules`. Other keys stay available in the manual catalogue.
 
 ```js
 import { animalSpecies } from 'animajs'
@@ -92,6 +136,8 @@ const { active, reason, layer } = animalActivity('glow-worm', site)
 Normalized soil moisture and plant cover range from 0 to 1. Omitted values follow weather and biome. Water defaults to present at ponds and rivers. Set `nearWater` explicitly for a meadow with a ditch or a temporarily dry bank. Flower patches default to available and artificial light defaults to off. `flowers` describes a whole patch. Harvesting one bloom is handled by the individual socket below.
 
 Use the returned `layer` to find a surface or socket. For example, give an earthworm a soil patch, a dormouse a branch and a swallow a clear air corridor. The host chooses coordinates, density, occupancy and local distribution. An inactive result gives a short English `reason`. The [regional notes](REGIONS.md) explain the seasonal and geographic assumptions.
+
+For a live population, use [`createWildlife` and `makeWildlifeLayer`](WILDLIFE.md). They handle target selection, cover, interruptions, breeding, movement and the visible poses. The sampler below is useful for a fixed, seekable comparison.
 
 ## Pair a predator and prey
 
@@ -116,7 +162,7 @@ const encounter = hunt({ seconds: 6.4 })
 // After resetting both groups, place encounter.predator and encounter.prey.
 ```
 
-The result contains `state`, `caught`, `strikeTime`, `grip`, `contact`, `missDistance` and both poses. The local study starts with a patrol. A sighting at 2.2 s can lead to hovering or gliding, a dive, a reach and either a carry or a miss. The aim locks at 5.64 s. The actual position is checked at 6 s within a 0.027 m reach. A successful strike binds the vole's back to the midpoint between the feet. High cover causes the default trail to turn late. A custom `preyPath(seconds, outVector2)` writes ground coordinates in metres. `available(seconds)` controls whether the host permits a sighting and catch.
+The result contains `state`, `caught`, `strikeTime`, `grip`, `contact`, `missDistance` and both poses. The predator brakes into the catch, compresses its legs, starts the downstroke and accelerates into a banked turn. The local study starts with a patrol. A sighting at 2.2 s can lead to hovering or gliding, a dive, a reach and either a carry or a miss. The aim locks at 5.64 s. The actual position is checked at 6 s within a 0.027 m reach. A successful strike binds the vole's back to the midpoint between the feet. High cover causes the default trail to turn late. A custom `preyPath(seconds, outVector2)` writes ground coordinates in metres. `available(seconds)` controls whether the host permits a sighting and catch.
 
 Make the path, availability and ground sampler deterministic and defined around the requested time. The sampler revisits earlier instants and estimates velocities with adjacent samples. When replaying or skipping frames, handle a catch once per encounter in the host. A site is evaluated at construction. Create a new encounter if the site changes. Only the lab loops it after 16 seconds. `makeKestrelHunt({ kestrel, ... })` is a convenience wrapper.
 
@@ -292,7 +338,9 @@ Species keys and their biological templates appear in the [catalogue](../src/spe
 
 ## Reproducible views
 
-Use `?catalog&pause` to open all 151 models or `?catalog=regional&pause` to start with the regional selection. Pass a pack key such as `?catalog=butterflies&pause` for one pack. Use `?catalog=birds&pause` for all 56 birds. Open a specimen directly with `?species=peacock&t=3.2&pause`.
+Use `?catalog&pause` to open all 171 models or `?catalog=regional&pause` to start with the regional selection. Pass a pack key such as `?catalog=butterflies&pause` for one pack. Use `?catalog=birds&pause` for all 56 birds. Open a specimen directly with `?species=peacock&t=3.2&pause`.
+
+Use `?living=cat`, `?living=rain` or another [encounter key](WILDLIFE.md#try-the-encounters) for the live simulation. A specimen accepts `?species=domestic-cat&activity=stalk&detail=close`. The detail choices are `auto`, `close`, `standard` and `far`.
 
 Choose `?species=mute-swan&activity=rest`, `?species=red-kite&activity=flight` or `?species=starling&activity=flock`. Use `?species=kestrel&activity=hunt&biome=meadow&cover=0.88&panel` for dense cover. For the other conditions, try `?species=tree-frog&biome=meadow&nearWater=1&weather=rain&panel` and `?species=glow-worm&hour=23&biome=meadow&panel`.
 

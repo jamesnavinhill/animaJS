@@ -72,7 +72,7 @@ export function makeBird({model,ground,water,bed,perch,path,phase=0,activity,win
     surface.sample(uv.x,uv.y,t,base)
     const pause=wingControl?.glide??glide*smooth(-0.15,0.55,Math.sin(2.1*a+phase))
     const turn=Math.cos(a*2+phase)
-    const stroke=hz*t+phase
+    const stroke=wingControl?.stroke??(hz*t+phase)
     const height=(quick?0.36:0.41+S*0.68)+S*(0.104*Math.sin(2*a)+0.015*Math.sin(stroke-1.2)*(1-pause))
     offset(pose.position,base,0,height,0)
     if(wind) pose.position.addScaledVector(wind,Math.min(L*0.061,0.023)*turn)
@@ -83,7 +83,7 @@ export function makeBird({model,ground,water,bed,perch,path,phase=0,activity,win
     pose.action=pause>0.71?'Gliding':turn< -0.54?'Banking':'Flying'
     for(const {s,arm,hand,shoulder,delta} of wings) {
       const recovery=Math.max(0,Math.cos(stroke))
-      const beat=(1-pause)*Math.sin(stroke+0.102*Math.cos(stroke))
+      const beat=(1-pause)*(wingControl?.power??1)*Math.sin(stroke+0.102*Math.cos(stroke))
       const angle=0.108+(quick?0.52:heavy?0.575:flyHigh?0.43:0.72)*beat+0.089*pause+(wingControl?.lift??0)
       arm.makeRotationX(-s*angle).multiply(temp.makeRotationY(s*(0.068*beat-0.033)))
         .multiply(temp.makeRotationZ(-0.087*Math.cos(stroke)*(1-pause))).setPosition(shoulder)

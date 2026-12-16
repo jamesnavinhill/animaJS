@@ -1,4 +1,5 @@
 import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three'
+import { makeSkinGroup } from './skin.js'
 import { clamp, makeFrame, orient, TAU } from './frame.js'
 import { fieldLegWriter, legGeometry, legWriter, makeLimbTransform, probeGeometry } from './legs.js'
 
@@ -63,22 +64,24 @@ function makeParts(root, lod, capacity, coarse) {
   return { rows, owned }
 }
 
-export function makeInsectGroup(parent, model, capacity) {
+export function makeInsectGroup(parent, model, capacity, batchFar=false) {
   if (!parent?.isObject3D || !model?.parts || !Number.isSafeInteger(capacity) || capacity < 1) {
     throw new TypeError('Expected a parent, model and positive capacity')
   }
+  if (model.anchors?.skin) return makeSkinGroup(parent,model,capacity,batchFar)
   const root = new Group()
   root.name = model.key
   root.visible = false
   const farOnly = model.lod === 1 && !model.distant
   const high = makeParts(root, model, capacity, farOnly)
   const low = model.distant ? makeParts(root, model.distant, capacity, true) : null
-  const parts = high.rows.concat(low?.rows ?? [])
+  const close = model.close ? makeParts(root,model.close,capacity,false) : null
+  const parts = high.rows.concat(low?.rows ?? [], close?.rows ?? [])
   const body = makeFrame(), inverse = new Matrix4(), basis = new Matrix4(), local = new Matrix4()
-  const hinge = new Quaternion(), temp = new Quaternion()
+  const hinge = new Quaternion(), temp = new Quaternion(), size = new Vector3()
   const writeLegs = model.joints ? fieldLegWriter(model) : model.key === 'ground-beetle' ? legWriter() : null
   const limb = !model.joints && model.feet?.length ? makeLimbTransform() : null
-  const stats = { visible: 0, near: 0, far: 0, culled: 0, triangles: 0, calls: 0 }
+  const stats = { visible: 0, near: 0, close: 0, far: 0, culled: 0, triangles: 0, calls: 0 }
   const legacy = {}
   let view = null, disposed = false, open = false
   parent.add(root)
@@ -86,7 +89,7 @@ export function makeInsectGroup(parent, model, capacity) {
   function reset(nextView = null) {
     if (disposed) throw new Error('Disposed insect group')
     view = nextView
-    stats.visible = stats.near = stats.far = stats.culled = stats.triangles = stats.calls = 0
+    stats.visible = stats.near = stats.close = stats.far = stats.culled = stats.triangles = stats.calls = 0
     root.visible = false
     root.updateWorldMatrix(true, false)
     if (!(root.matrixWorld.determinant() > 0)) throw new RangeError('Mirrored or singular parent')
@@ -130,8 +133,15 @@ export function makeInsectGroup(parent, model, capacity) {
         .addScaledVector(body.up, -pose.contact.y).addScaledVector(body.across, -pose.contact.z)
     }
     basis.makeBasis(body.forward, body.up, body.across).setPosition(body.position).premultiply(inverse)
-    const far = low && view && view.eye.distanceToSquared(body.position) > (view.nearSpans * model.span) ** 2
-    const rows = far ? low.rows : high.rows
+    if(pose.scale!=null) {
+      if(!(pose.scale>0&&Number.isFinite(pose.scale))) throw new RangeError('Invalid animal scale')
+      basis.scale(size.setScalar(pose.scale))
+    }
+    const d2=view?view.eye.distanceToSquared(body.position):0
+    const far = low && view && d2 > (view.nearSpans * model.span) ** 2
+    const fine = close && !far && (!view||d2<(view.closeSpans*model.span)**2)
+    const rows = far ? low.rows : fine ? close.rows : high.rows
+    if(fine) stats.close++
     const [hz, arc, delay, fold] = pose.stroke ?? strokes[model.key] ?? defaultStroke
     for (const p of rows) {
       const transform=pose.transforms?.[p.part]
@@ -226,7 +236,7 @@ export function makeInsectGroup(parent, model, capacity) {
     open = false
     root.removeFromParent()
     for (const p of parts) p.mesh.dispose()
-    for (const lod of [high, low]) for (const resource of lod?.owned ?? []) resource.dispose()
+    for (const lod of [high, low, close]) for (const resource of lod?.owned ?? []) resource.dispose()
     root.clear()
   }
   return { model, root, parts, stats, reset, place, finish, dispose }

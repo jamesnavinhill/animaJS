@@ -7,6 +7,9 @@ import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { animalPacks,animalSpecies,insectPacks,animalPackFiles,animalLibrary,disposeAnimalLibrary,birdKeys,
   makeAnimalGroup,makeAnimalMotion,makeAnimalView,makeSurface } from '../src/index.js'
 import { makeKestrelHunt, makeVoleHunt, voleHunters } from '../src/hunt.js'
+import { makeFrame,orient } from '../src/frame.js'
+import { carnivoreActions,makeCarnivore } from '../src/carnivores.js'
+import { addCloseDetail } from '../src/detail.js'
 
 const file=name=>readFile(new URL('../assets/'+name,import.meta.url))
 const {packs}=JSON.parse(await file('animals.json'))
@@ -35,7 +38,7 @@ for(const [pack,{near,far,entries}] of Object.entries(packs)){
 }
 after(()=>disposeAnimalLibrary(models))
 
-test('all 151 distant models work from a single GLB with no detailed slots or camera dependency',async()=>{
+test('all 171 distant models work from a single GLB with no detailed slots or camera dependency',async()=>{
   const ground=makeSurface(),home=ground.sample(0,0,0),socket=()=>home,parent=new Group()
   let count=0
   for(const pack of Object.keys(animalPacks)) {
@@ -70,18 +73,18 @@ test('all 151 distant models work from a single GLB with no detailed slots or ca
     disposeAnimalLibrary(distant)
   }
   assert.equal(parent.children.length,0)
-  assert.equal(count,151)
+  assert.equal(count,171)
 })
 
-test('151 animal models in 21 lazy packs, with a matching high and low mesh for each new animal',()=>{
+test('171 animal models in 27 lazy packs, with a matching high and low mesh for each new animal',()=>{
   const keys=Object.keys(animalSpecies)
-  assert.equal(keys.length,151)
-  assert.equal(Object.keys(animalPacks).length,21)
-  assert.equal(Object.keys(packs).length,10)
+  assert.equal(keys.length,171)
+  assert.equal(Object.keys(animalPacks).length,27)
+  assert.equal(Object.keys(packs).length,16)
   assert.equal(birdKeys.length,56)
-  assert.equal(models.size,67)
+  assert.equal(models.size,87)
   const count=kind=>keys.filter(key=>animalSpecies[key].kind===kind).length
-  assert.deepEqual(['insect','annelid','amphibian','mammal','bird'].map(count),[85,1,5,4,56])
+  assert.deepEqual(['insect','annelid','amphibian','mammal','bird','reptile','mollusc','fish'].map(count),[87,1,5,12,56,6,2,2])
   assert.doesNotMatch(JSON.stringify(animalSpecies),/spider|spinne|araneae|arachnid/i)
   for(const key of keys) {
     const {pack}=animalSpecies[key]
@@ -114,6 +117,11 @@ function checkPose(p,m){
   assert.ok(p.position.toArray().every(Number.isFinite))
   for(const v of [p.up,p.forward,p.across]) assert.ok(Math.abs(v.length()-1)<1e-8,m.key)
   assert.ok(Math.abs(p.up.dot(p.forward))<1e-7,m.key)
+  if(m.anchors.skin) {
+    assert.equal(p.skin?.length,m.anchors.skin,m.key)
+    for(const joint of p.skin) assert.ok(joint.elements.every(Number.isFinite)&&joint.determinant()>0,m.key)
+    return
+  }
   for(const part of m.parts){
     const value=p.transforms[part.part]
     if(value===null) continue
@@ -127,7 +135,7 @@ function checkPose(p,m){
     for(const mat of matrices) assert.ok(mat?.elements.every(Number.isFinite)&&mat.determinant()>0,m.key+'/'+part.part)
   }
 }
-const snapshot=p=>JSON.stringify([p.position,p.up,p.forward,p.bank,p.pitch,p.state,p.transforms])
+const snapshot=p=>JSON.stringify([p.position,p.up,p.forward,p.bank,p.pitch,p.state,p.transforms,p.skin])
 test('articulated poses are seekable at 30, 60 and 120 Hz, on upright and inverted charts',()=>{
   for(const ground of charts) for(const [key,model] of models){
     const opts={model,ground,water:ground,perch:()=>ground.frame}
@@ -420,4 +428,202 @@ test('waders opt into a bed without changing water-only wading or other activiti
   makeAnimalMotion({model,activity:'flight',ground,bed})({seconds:0})
   makeAnimalMotion({model:models.get('mallard'),water,bed})({seconds:0})
   assert.throws(()=>makeAnimalMotion({model,water,bed:{}}),/bed/)
+})
+
+test('the three raptors brake above ground and depart in a continuous forward arc',()=>{
+  const ground=makeSurface(),vole=models.get('common-vole')
+  const basis=makeFrame(),frame=new Matrix4(),matrix=new Matrix4(),delta=new Vector3()
+  for(const key of voleHunters) {
+    const predator=models.get(key)
+    const hunt=makeVoleHunt({predator,vole,ground,site:{biome:'meadow',hour:key==='barn-owl'?21:14}})
+    const last=new Vector3()
+    let travelled=0,vertical=0
+    for(let i=450;i<=1860;i++) {
+      const t=i/120,{predator:p,caught}=hunt({seconds:t})
+      if(i>450) {
+        delta.subVectors(p.position,last)
+        assert.ok(delta.length()<.04,key+' discontinuity at '+t)
+        if(t>7.5) {
+          assert.ok(caught)
+          assert.ok(delta.dot(p.forward)>.004,key+' lost forward motion at '+t)
+          travelled+=Math.hypot(delta.x,delta.z)
+        }
+        if(t>6.36&&t<7.7)vertical+=delta.y
+      }
+      last.copy(p.position)
+      if(t<4.4||t>7.4||i%2)continue
+      orient(basis,p.up,p.forward,p.bank,p.pitch)
+      frame.makeBasis(basis.forward,basis.up,basis.across).setPosition(p.position)
+      for(const part of predator.parts) {
+        const name=part.part
+        if(!/^(arm|hand|tail)/.test(name))continue
+        const e=matrix.multiplyMatrices(frame,p.transforms[name]).elements
+        const a=part.geo.attributes.position.array
+        let min=Infinity
+        for(let j=0;j<a.length;j+=3)min=Math.min(min,e[1]*a[j]+e[5]*a[j+1]+e[9]*a[j+2]+e[13])
+        assert.ok(min>.01,key+' '+name+' through the ground at '+t)
+      }
+    }
+    assert.ok(travelled>8&&vertical>.25,key+' departure')
+  }
+})
+
+test('the cat and fox plant individual paws, jump under gravity and land forepaws first',()=>{
+  const inverted=makeSurface({up:new Vector3(0,-1,0),forward:new Vector3(0,0,1)})
+  for(const key of ['domestic-cat','red-fox'])for(const activity of carnivoreActions) {
+    for(const ground of [makeSurface(),inverted]) {
+      const sample=makeCarnivore({model:models.get(key),ground,activity})
+      const last=Array.from({length:4},()=>({planted:false,p:new Vector3()}))
+      const landed=[],up=ground.frame.up,points=[]
+      for(let i=0;i<760;i++) {
+        const seconds=i/200,pose=sample({seconds})
+        if(pose.rise>.045)points.push(pose.rise)
+        for(const [j,paw] of pose.paws.entries()) {
+          const height=paw.position.dot(up),prev=last[j]
+          assert.ok(height> -1e-6,key+' '+activity+' paw sunk at '+seconds)
+          if(paw.planted) {
+            assert.ok(Math.abs(height)<1e-6)
+            if(prev.planted)assert.ok(prev.p.distanceTo(paw.position)<1e-6,key+' sliding '+activity)
+            if(activity==='jump'&&!prev.planted&&seconds>1&&seconds<1.96)landed.push([j,seconds])
+          }
+          prev.p.copy(paw.position)
+          prev.planted=paw.planted
+        }
+      }
+      if(activity==='jump') {
+        assert.equal(landed.length,4)
+        assert.ok(landed[0][0]<2&&landed[1][0]<2)
+        assert.ok(landed[2][1]-landed[0][1]>.079)
+        assert.ok(points.length>32)
+        for(let i=2;i<points.length;i++){
+          const acceleration=(points[i]-2*points[i-1]+points[i-2])*200**2
+          assert.ok(Math.abs(acceleration+9.81)<1e-6)
+        }
+      }
+    }
+  }
+})
+
+test('close detail is opt-in, shared, selected by span and costs no extra calls per animal',()=>{
+  const parent=new Group(),ground=makeSurface()
+  for(const key of ['domestic-cat','red-fox','hedgehog','robin','kestrel','common-vole']) {
+    const original=models.get(key),model={...original}
+    const near=model.parts.reduce((n,p)=>n+p.triangles,0)
+    addCloseDetail(model)
+    assert.ok(model.close)
+    const baked=model.close
+    assert.equal(addCloseDetail(model).close,baked)
+    assert.equal(original.close,undefined)
+    assert.ok(model.close.parts.reduce((n,p)=>n+p.triangles,0)<=near+11600)
+    for(const [j,part] of model.close.parts.entries()) {
+      if(part===model.parts[j])continue
+      const {color,skinWeight}=part.geo.attributes
+      assert.ok(color.array.every(v=>Number.isFinite(v)&&v>=0&&v<=1.00001))
+      if(skinWeight)for(let i=0;i<skinWeight.count;i++) {
+        const a=skinWeight.array,k=4*i
+        assert.ok(Math.abs(a[k]+a[k+1]+a[k+2]+a[k+3]-1)<.00001,key+' unnormalized detail')
+      }
+    }
+    const pose=makeAnimalMotion({model,ground,activity:animalSpecies[key].kind==='bird'?'flight':'walk'})({seconds:1.75})
+    const group=makeAnimalGroup(parent,model,1)
+    const sample=(distance,visible=true)=>{
+      const eye=pose.position.clone().addScaledVector(pose.up,distance*model.span)
+      group.reset({eye,visible:()=>visible,closeSpans:3.65,nearSpans:19})
+      group.place(pose)
+      return {...group.finish()}
+    }
+    const close=sample(2),standard=sample(6),far=sample(26)
+    assert.deepEqual([close.close,close.near,standard.close,standard.near,far.far],[1,1,0,1,1],key)
+    assert.equal(standard.calls,close.calls)
+    assert.ok(close.triangles>standard.triangles&&far.triangles<standard.triangles)
+    assert.equal(sample(1,false).calls,0)
+    assert.equal(sample(3).triangles,close.triangles)
+    group.dispose()
+    for(const [i,p] of model.close.parts.entries())if(model.parts[i]!==p)p.geo.dispose()
+  }
+  assert.equal(parent.children.length,0)
+})
+
+test('distant skinned schools share draws and keep the exact world-space vertices',()=>{
+  const parent=new Group(),ground=makeSurface(),a=new Vector3(),b=new Vector3()
+  parent.position.set(1.63,.412,-.283)
+  parent.rotation.set(.52,-.72,.21)
+  const view={eye:new Vector3(30,20,30),visible:()=>true,nearSpans:1,closeSpans:.2}
+  for(const key of ['roach','sand-lizard','domestic-cat','common-pipistrelle']) {
+    const model=models.get(key),capacity=17
+    const single=makeAnimalGroup(parent,model,capacity)
+    const packed=makeAnimalGroup(parent,model,capacity,{batchFar:true})
+    const sample=makeAnimalMotion({model,ground,water:ground,activity:'walk'})
+    for(const count of [17,3,11,0,1]) {
+      single.reset(view);packed.reset(view)
+      for(let i=0;i<count;i++) {
+        const pose=sample({seconds:i*.227})
+        pose.position.x+=i*.743
+        pose.scale=i%3?.718:1
+        single.place(pose);packed.place(pose)
+      }
+      const plain=single.finish(),batch=packed.finish()
+      assert.equal(plain.triangles,batch.triangles)
+      assert.equal(batch.far,count)
+      if(count>1)assert.ok(batch.calls<plain.calls)
+      parent.updateMatrixWorld(true)
+      const separate=single.parts.filter(p=>p.coarse&&p.mesh.visible)
+      const grouped=packed.parts.filter(p=>p.coarse&&p.mesh.visible)
+      assert.equal(grouped.length,batch.calls)
+      let person=0
+      const {geo}=model.distant.parts[0]
+      for(const {mesh,geo:merged} of grouped) {
+        const visible=Math.min(merged.drawRange.count,merged.index.count)/geo.index.count
+        assert.ok(Number.isInteger(visible))
+        for(let i=0;i<visible;i++) {
+          const source=separate[person++].mesh
+          for(let j=0;j<geo.attributes.position.count;j+=41) {
+            source.getVertexPosition(j,a).applyMatrix4(source.matrixWorld)
+            mesh.getVertexPosition(j+i*geo.attributes.position.count,b).applyMatrix4(mesh.matrixWorld)
+            assert.ok(a.distanceTo(b)<1e-6,key+' changed a distant vertex')
+          }
+        }
+      }
+      assert.equal(person,count)
+    }
+    const owned=packed.parts.filter(p=>p.coarse&&p.geo!==model.distant.parts[0].geo)
+    let releases=0
+    for(const p of owned)p.geo.addEventListener('dispose',()=>releases++)
+    single.dispose();packed.dispose();packed.dispose()
+    assert.equal(releases,owned.length)
+  }
+  assert.equal(parent.children.length,0)
+})
+
+test('the Roman snail carries one rigid globose shell seated on its mantle in both levels',()=>{
+  const snail=models.get('roman-snail')
+  const {shellApex,shellAperture,pneumostome,spine}=snail.anchors
+  assert.ok(shellApex[0]<-.012&&shellApex[2]>.01&&shellApex[1]>.024)
+  assert.ok(Math.abs(shellAperture[0])<.007&&Math.abs(shellAperture[2])<.004)
+  assert.ok(shellAperture[1]>.009&&shellAperture[1]<.016)
+  assert.ok(pneumostome[2]>.009&&pneumostome[1]<shellAperture[1])
+  for(const model of [snail,snail.distant]) {
+    assert.deepEqual(model.anchors.shellApex,shellApex)
+    assert.deepEqual(model.anchors.shellAperture,shellAperture)
+    const {position,skinIndex,skinWeight}=model.parts[0].geo.attributes
+    const lo=new Vector3(Infinity,Infinity,Infinity),hi=new Vector3(-Infinity,-Infinity,-Infinity)
+    const point=new Vector3()
+    for(let i=0;i<position.count;i++)if(skinIndex.getX(i)===spine.length) {
+      assert.equal(skinWeight.getX(i),1)
+      point.fromBufferAttribute(position,i)
+      lo.min(point);hi.max(point)
+    }
+    const size=hi.sub(lo)
+    assert.ok(size.x>.041&&size.x<.051&&size.y/size.x>.81&&size.z/size.x>.8)
+    const seat=new Vector3().fromArray(shellAperture),center=new Vector3()
+    const sample=makeAnimalMotion({model,ground:makeSurface({height:(x,z)=>.0023*Math.sin(74*x+48*z)})})
+    for(let i=0;i<236;i++) {
+      const t=i/60,pose=sample({seconds:t,alarm:(Math.sin(4*t)+1)*.5})
+      const shell=pose.skin[spine.length]
+      assert.ok(Math.abs(shell.determinant()-1)<1e-8)
+      center.set(0,0,0)
+      for(let j=5;j<=9;j++)center.add(point.copy(seat).applyMatrix4(pose.skin[j]))
+      assert.ok(center.multiplyScalar(.2).distanceTo(point.copy(seat).applyMatrix4(shell))<1e-7)
+    }
+  }
 })

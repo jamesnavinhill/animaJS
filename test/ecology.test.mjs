@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { animalSpecies,regionalAnimalKeys } from '../src/animals.js'
 import { animalActivity, habitatRules, selectAnimals, biomes } from '../src/ecology.js'
 
-test('the 98 regional templates have valid, reachable presets and 53 other templates stay opt-in',()=>{
-  assert.equal(regionalAnimalKeys.length,98)
+test('the 118 regional templates have valid, reachable presets and 53 other templates stay opt-in',()=>{
+  assert.equal(regionalAnimalKeys.length,118)
   assert.deepEqual(Object.keys(habitatRules).sort(),[...regionalAnimalKeys].sort())
   const active=new Set()
   for(const biome of Object.keys(biomes)) for(const month of [1,4,5,7,9,11]) for(const hour of [9,19,23]) {

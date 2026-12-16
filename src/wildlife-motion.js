@@ -1,0 +1,543 @@
+import { CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
+import { animalSpecies } from './animals.js'
+import { makeAnimalMotion } from './animal-motion.js'
+import { makeAnimalGroup } from './batching.js'
+import { makeBird } from './birds.js'
+import { makeBirdSupport } from './bird-support.js'
+import { clamp, makeFrame, makeSurface, offset, orient, smooth, TAU } from './frame.js'
+
+const {sin,cos,hypot,min,max,abs}=Math
+const Up=new Vector3(0,1,0)
+const flat=makeSurface()
+const getPart=(m,name)=>m.parts.find(p=>p.part===name)
+
+// Terrain normals locate feet. Aloft, use the actual vertical of the
+// mapping instead. A steep bank must not throw a bird sideways by its
+// altitude or rotate the flock when it crosses a ripple.
+function sampleSurface(chart,p,a,t,base) {
+  const level=p.air&&!p.water&&chart.frame?smooth(.045,.174,a.y):0
+  if(level===1&&chart.point) {
+    chart.point(a.x,a.z,t,base.position)
+    if(chart.center)base.up.subVectors(base.position,chart.center).normalize()
+    else base.up.copy(chart.frame.up)
+    return orient(base,base.up,chart.frame.forward)
+  }
+  chart.sample(a.x,a.z,t,base)
+  if(level) {
+    const vertical=chart.center?base.across.subVectors(base.position,chart.center).normalize():chart.frame.up
+    base.up.lerp(vertical,level)
+    orient(base,base.up,chart.frame.forward)
+  }
+  return base
+}
+
+function extremity(model,part='head') {
+  const geo=getPart(model,part)?.geo.attributes.position
+  const p=new Vector3()
+  if(!geo) return p
+  let k=0
+  for(let i=1;i<geo.count;i++) if(geo.getX(i)>geo.getX(k)) k=i
+  return p.fromBufferAttribute(geo,k)
+}
+
+// Feed an independently steering animal into the same rigs used in the
+// specimen lab. The simulation owns the root. The sampler owns the joints.
+function birdRig(model,actor,site,frame,path,world) {
+  const a=actor,entry=animalSpecies[a.key],p=world.profiles[a.key]
+  const wingControl={glide:0,lift:0,nod:0,power:1,stroke:0}
+  const cfg={model,ground:flat,water:flat,perch:()=>flat.frame,path,phase:a.phase,wingControl}
+  const flight=makeBird({...cfg,activity:'flight'})
+  const rest=makeBird({...cfg,activity:entry.habitat})
+  const hip=new Vector3().fromArray(model.anchors.feet)
+  const foot=model.foot,armL=getPart(model,'armL'),armR=getPart(model,'armR')
+  const wrists=[getPart(model,'handL').pivot.clone().sub(armL.pivot),
+    getPart(model,'handR').pivot.clone().sub(armR.pivot)]
+  const talons=new Vector3(),tip=extremity(model)
+  const temp=new Matrix4(),spin=new Matrix4(),sc=new Vector3(),v=new Vector3()
+  const transform=new Matrix4(),basis=makeFrame()
+  const legs=entry.habitat==='ground'||entry.habitat==='perch'?makeBirdSupport(model,site):null
+  const beak=new Vector3()
+  const flyHunter=p.attack==='dive'
+  const billHunter=flyHunter&&['kingfisher','common-tern','black-headed-gull','cormorant'].includes(a.key)
+  const shoulder=new Vector3(...model.anchors.head).sub(hip)
+  const billLength=hypot(tip.x,tip.y),neckLength=hypot(shoulder.x,shoulder.y)
+  const billTilt=Math.atan2(tip.y,tip.x),neckTilt=Math.atan2(shoulder.y,shoulder.x)
+  const perch=new Vector3()
+  let unfold=0,last=-Infinity
+  return function sample(input,base) {
+    const t=input.seconds,age=t-a.since
+    const dt=max(0,min(0.25,t-last))
+    const circling=p.aloft&&a.y>0.076&&!['sleep','watch','shelter'].includes(a.state)&&
+      !(a.patch!=null&&a.state==='rest')
+    const target=circling||a.state==='dive'?1:a.state==='peck'||a.state==='eat'?0:a.wing
+    unfold=last===-Infinity||dt>=0.18?target:clamp(target,unfold-6.72*dt,unfold+7.61*dt)
+    last=t
+    const open=unfold>0.035
+    const grip=flyHunter&&(a.state==='carry'||a.state==='dive'||a.state==='recover')
+    const strike=a.attack??a.recentStrike
+    const load=grip&&!billHunter?smooth(0.125,0.419,t-(strike?.start??t))*(1-smooth(0.27,0.97,a.state==='dive'?0:age)):0
+    const nearFloor=1-smooth(0.045,model.span*0.49,a.y)
+    const exit=a.state==='carry'||a.state==='recover'||a.state==='flush'
+    const flare=grip||exit?nearFloor:0
+    const scrape=0.66*nearFloor
+    // Keep beat phase continuous across the contact tick. The first
+    // strong downstroke starts only after the talons have closed.
+    const beat=entry.beat*TAU,regular=t*beat+a.phase
+    const contact=strike?strike.start+strike.duration:t
+    const align=Math.PI/2-(contact+.109)*beat-a.phase
+    const armPhase=grip&&strike?regular+Math.atan2(sin(align),cos(align))*smooth(0,.248,t-strike.start):regular
+    const peck=a.state==='peck'?smooth(0.008,0.139,age):
+      a.state==='eat'&&p.attack==='peck'?1-smooth(0.019,0.225,age):0
+    wingControl.stroke=armPhase
+    wingControl.glide=a.state==='dive'?0.77*(1-nearFloor):a.state==='carry'?0.38*smooth(0.78,1.52,age):
+      a.state==='pursue'&&flyHunter?0.76:0
+    wingControl.power=1+0.236*Number(exit)-0.57*nearFloor
+    wingControl.lift=scrape+0.059*flare
+    wingControl.nod=a.state==='sleep'?-0.51:a.state==='dive'?-0.25:a.state==='pursue'?-0.16:0
+    const pose=open?flight(input):rest(input)
+    pose.flight=unfold
+    pose.uv.set(a.x,a.z)
+    pose.scale=a.scale
+    pose.bank=a.bank*unfold*(1-nearFloor)
+    const pitch=a.pitch*(1-flare)
+    pose.pitch=open?pitch+(billHunter&&grip?-0.626:0.128)*flare:0
+    pose.position.copy(base.position).addScaledVector(base.up,a.y+
+      (entry.habitat==='swim'&&!open?model.anchors.width[1]*0.26:-foot*a.scale))
+    orient(pose,frame.up,frame.forward)
+    const M=pose.transforms
+    if(open&&unfold<0.999) {
+      // The wrist follows the moved upper arm. Sweep the primaries back
+      // along the flanks during the final fraction of a landing.
+      for(let j=0;j<2;j++) {
+        const tag=j?'R':'L',s=j?1:-1
+        const arm=M['arm'+tag],hand=M['hand'+tag]
+        const close=1-smooth(0,1,unfold),w=1-close
+        const hinge=getPart(model,'arm'+tag).pivot
+        arm.multiply(temp.makeRotationY(-s*close*1.308)).scale(sc.set(1,1,0.18+0.82*w))
+        arm.setPosition(hinge)
+        v.copy(wrists[j]).applyMatrix4(arm)
+        hand.multiply(temp.makeRotationY(-s*close*1.484)).scale(sc.set(1,1,0.21+0.79*w)).setPosition(v)
+      }
+    }
+    if(M.feet&&!model.anchors.webbed) {
+      const dist=a.distance/max(0.027,entry.length*0.372)
+      const walk=clamp(a.moving/max(0.079,p.speed))*Number(!open)
+      const spread=grip&&!billHunter?(a.state==='dive'?smooth(0.023,0.286,age):1-0.58*smooth(0.14,0.72,age)):0
+      for(let j=0;j<2;j++) {
+        const footstep=TAU*dist+j*Math.PI
+        const gesture=walk*0.426*cos(footstep)
+        const lift=walk*max(0,sin(footstep))*0.24
+        const pull=grip&&a.state==='carry'?0.64*smooth(0.269,0.79,age):1.31
+        const ang=open?(-pull*(1-spread)+0.287*spread)*unfold:gesture
+        const shape=open?1:(1-lift)/max(0.4,cos(ang))
+        M.feet[j].makeRotationZ(ang).scale(sc.set(1,shape,1))
+          .setPosition(hip.x,hip.y,(j?1:-1)*model.anchors.width[0]*(0.35-0.174*spread))
+      }
+      if(!open&&legs&&a.y<0.01&&a.scale>0.99) legs(pose,t,base)
+    }
+    if(!open&&M.mantle&&entry.habitat!=='swim') M.mantle.makeTranslation(getPart(model,'mantle').pivot)
+    if(peck>0) {
+      // Solve a two-link triangle from the hip through the head to the
+      // target. The bill reaches the worm while both toes stay planted.
+      const dx=(strike?.reach??p.reach)/a.scale-hip.x,dy=foot-hip.y+0.002
+      const radius=clamp(hypot(dx,dy),abs(neckLength-billLength)+.0001,neckLength+billLength-.0001)
+      const cosine=(radius*radius+neckLength**2-billLength**2)/(2*radius*neckLength)
+      const tilt=Math.atan2(dy,dx)+Math.acos(clamp(cosine,-1,1))
+      const dip=(tilt-neckTilt)*peck
+      transform.makeTranslation(hip.x,hip.y,0).multiply(spin.makeRotationZ(dip))
+        .multiply(temp.makeTranslation(-hip.x,-hip.y,0))
+      if(!M.body) M.body=new Matrix4()
+      M.body.copy(transform)
+      for(const key of ['tail','mantle','neck']) M[key]?.premultiply(transform)
+      const pivot=v.copy(shoulder).add(hip).applyMatrix4(transform)
+      const angle=Math.atan2(dy-neckLength*sin(tilt),dx-neckLength*cos(tilt))-billTilt
+      M.head.makeRotationZ(angle*peck).setPosition(pivot)
+    } else if(!open&&M.body) M.body.identity()
+    if(flyHunter&&!billHunter&&M.feet) {
+      talons.set(0,foot-hip.y,0).applyMatrix4(M.feet[0])
+      talons.z=0
+      beak.copy(talons)
+    } else beak.copy(tip).applyMatrix4(M.head)
+    orient(basis,pose.up,pose.forward,pose.bank,pose.pitch)
+    basis.position.copy(pose.position)
+    pose.grip??=new Vector3()
+    offset(pose.grip,basis,beak.x*a.scale,beak.y*a.scale,beak.z*a.scale)
+    if(load>0) {
+      const other=world.get(a.target??a.carry)
+      const height=other?clamp(world.profiles[other.key].reach*.88,.012,.046):.004
+      // The ground reference is the sole. Load the top of the prey,
+      // then ease the foot constraint out during the first wingbeats.
+      const gap=perch.subVectors(pose.grip,base.position).dot(base.up)-a.y
+      const shift=(height-gap)*load
+      pose.position.addScaledVector(base.up,shift)
+      pose.grip.addScaledVector(base.up,shift)
+    }
+    return pose
+  }
+}
+
+
+export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}) {
+  if(!world?.profiles?.[model?.key]||actor?.key!==model.key) throw new TypeError('Expected a matching regional animal and actor')
+  const a=actor,key=a.key,entry=animalSpecies[key],p=world.profiles[key]
+  const chart=p.water?water:ground
+  const native=['mammals','carnivores','woodlandEdge','reptiles','gastropods'].includes(entry.pack)
+  const base=makeFrame(),frame=makeFrame(),axis=new Vector3()
+  const mouth=new Vector3(),tip=entry.motion==='hop'?extremity(model):null
+  let attack=null,now=0
+  // Local linear continuation is used for swing placement. During a
+  // committed leap keep both launch and landing stations fixed.
+  function path(t,out) {
+    if(attack?.style==='snap'||attack?.style==='bite'||a.captor!=null)return out.set(a.x,a.z)
+    if(attack?.style==='pounce') {
+      const transfer=clamp((t-attack.start-attack.windup)/attack.effort)
+      return out.set(attack.x+(attack.tx-attack.x)*transfer,attack.z+(attack.tz-attack.z)*transfer)
+    }
+    const dt=t-now
+    return out.set(a.x+dt*a.vx,a.z+dt*a.vz)
+  }
+  const opts={model,ground:native?ground:flat,water:flat,perchSurface:flat,
+    flower:()=>flat.frame,perch:()=>flat.frame,home:flat.frame,phase:a.phase}
+  if(native||entry.kind==='fish'||entry.pack==='twilight') opts.path=path
+  const bird=entry.kind==='bird'?birdRig(model,a,chart,frame,path,world):null
+  const evaluate=bird?null:makeAnimalMotion(opts)
+  const input={seconds:0,wind:new Vector3(),season:'summer',weather:'sun',hour:14}
+  const lookBase=makeFrame(),matrix=new Matrix4()
+  const support=makeFrame()
+  // The field samplers return world-space feet. A chart controlled by a
+  // wildlife actor needs its own tripod contacts, including when inverted.
+  function insectFeet(pose,pace) {
+    const stride=model.span*.346,weight=smooth(.00024,p.speed*.58,pace)
+    const damp=p.submerged||p.water
+    const c=cos(a.heading),s=sin(a.heading)
+    for(let i=0;i<pose.feet.length;i++) {
+      const f=pose.feet[i],phase=a.distance/stride+a.phase/TAU+.5*f.tripod
+      const u=phase-Math.floor(phase),swing=smooth(.62,1,u)
+      const shift=stride*(.31-u+swing)*weight
+      const x=f.x+shift,z=f.z
+      chart.sample(a.x+c*x-s*z,a.z+s*x+c*z,now,support)
+      f.planted=!damp&&(weight<.01||u<=.62)
+      f.lift=model.span*.046*weight*sin(Math.PI*swing)
+      f.position.copy(support.position).addScaledVector(support.up,a.y+f.lift+(damp?(f.y??0):0))
+      f.up.copy(support.up)
+    }
+  }
+  const rest=key==='domestic-cat'||key==='red-fox'
+  let gait,previous=null,blendUntil=0,previousTime=-Infinity
+  const q=new Quaternion(),r=new Quaternion(),xyz=new Vector3(),scale=new Vector3()
+  const xyz2=new Vector3(),size2=new Vector3()
+  const settle=model.anchors.skin&&rest?Array.from({length:model.anchors.skin},()=>new Matrix4()):null
+  function blendGait(pose) {
+    if(gait!==input.gait) {
+      if(gait!==undefined&&previous&&now-previousTime<0.124) {
+        for(let i=0;i<settle.length;i++) settle[i].copy(previous[i])
+        blendUntil=now+0.098
+      }
+      gait=input.gait
+    }
+    previousTime=now
+    if(now<blendUntil) {
+      const alpha=smooth(blendUntil-0.098,blendUntil,now)
+      for(let j=0;j<pose.skin.length;j++) {
+        const joint=pose.skin[j]
+        settle[j].decompose(xyz,q,scale);joint.decompose(xyz2,r,size2)
+        joint.compose(xyz.lerp(xyz2,alpha),q.slerp(r,alpha),scale.lerp(size2,alpha))
+      }
+    }
+    previous??=pose.skin.map(m=>m.clone())
+    for(let i=0;i<pose.skin.length;i++) previous[i].copy(pose.skin[i])
+  }
+  return function sample(seconds=world.time) {
+    now=seconds
+    const age=seconds-a.since,pace=hypot(a.vx,a.vz)
+    sampleSurface(chart,p,a,seconds,base)
+    axis.copy(base.forward).multiplyScalar(cos(a.heading)).addScaledVector(base.across,sin(a.heading))
+    orient(frame,base.up,axis)
+    frame.position.copy(base.position)
+    input.seconds=seconds
+    input.heading=a.heading
+    input.pathDistance=a.distance
+    if(key==='earthworm')input.suspension=a.captor!=null&&
+      world.profiles[world.get(a.captor)?.key]?.attack==='peck'?smooth(.06,.206,age):0
+    if(entry.motion==='hawking') {
+      input.bank=a.bank
+      input.pitch=a.pitch
+    }
+    if(entry.kind==='reptile') input.bite=a.state==='snap'?smooth(-.004,.114,age):
+      a.state==='eat'?1-smooth(.047,.39,age):0
+    if(key==='hedgehog') {
+      input.lookDown=a.state==='eat'?1.06+.069*sin(17.2*seconds):a.state==='bite'?smooth(0,.098,age):undefined
+      input.lookYaw=attack||a.state==='eat'?0:undefined
+    }
+    input.alarm=a.state==='withdraw'||a.state==='freeze'?1:a.alert*0.56
+    const strike=a.attack??a.recentStrike
+    attack=strike&&seconds-strike.start<strike.duration+0.239?strike:null
+    if(rest) {
+      input.gait=attack?.style==='pounce'?'jump':a.state==='stalk'?'stalk':a.state==='sleep'?'sleep':
+        a.state==='rest'&&a.hunger<0.63?'sit':pace>1.25?'run':pace>0.63?'trot':pace>0.038?'walk':'idle'
+      input.bite=a.state==='eat'?0.49+0.49*sin(14*seconds):0
+      input.strideWeight=clamp(pace/(input.gait==='stalk'?0.166:0.319))
+      input.lookDown=a.state==='eat'||a.state==='feed'?smooth(-.038,0.168,age)*(.946+.048*sin(seconds*11)):a.state==='stalk'?0.215:0
+      input.lookYaw=a.state==='eat'||a.state==='stalk'||attack?0.026*sin(3.21*seconds):undefined
+      input.jumpSeconds=attack?.effort
+      if(attack) input.jumpPhase=(now-attack.start-attack.windup)/attack.effort
+      else input.jumpPhase=undefined
+    }
+    if(entry.motion==='hop') {
+      const hop=a.hop??a.recentHop
+      input.hopPhase=hop?(now-hop.at)/hop.duration:-.74
+    }
+    const pose=bird?bird(input,base):evaluate(input)
+    if(!pose) return null
+    if(!bird) {
+      if(entry.motion==='hop')pose.rise=a.y
+      const burrow=a.state==='burrow'?smooth(0,0.47,age)*model.span*0.089:0
+      if(!native) {
+        orient(pose,frame.up,frame.forward)
+        pose.position.copy(base.position).addScaledVector(base.up,a.y-burrow-
+          (p.submerged?0:model.foot*a.scale))
+        if(pose.feet?.length&&entry.kind==='insect') {
+          pose.contact=null
+          insectFeet(pose,pace)
+        }
+        if(entry.kind==='insect'&&p.air) {
+          pose.flight=clamp(max(a.y>0.035&&a.state!=='feed'?1:0,a.wing))
+          if(a.state==='feed'&&a.patch!=null&&world.getPatch(a.patch)?.kind==='flower') {
+            if(pose.contact)pose.position.copy(base.position).addScaledVector(base.up,a.y)
+            pose.flight=0
+            pose.probe=1
+          } else pose.contact=null
+        }
+      } else {
+        const height=rest&&attack?.style==='pounce'?0:a.y
+        pose.position.addScaledVector(base.up,height+model.foot*(1-a.scale)-burrow)
+        if(pace<0.003&&entry.pack!=='reptiles') orient(pose,frame.up,frame.forward)
+      }
+      if(rest) {
+        blendGait(pose)
+        const fox=key==='red-fox'
+        mouth.set(fox?0.259:0.241,fox?0.003:0.014,0).multiplyScalar(model.anchors.scale).applyMatrix4(pose.skin[9])
+      } else if(entry.kind==='reptile') {
+        mouth.fromArray(model.anchors.snout).applyMatrix4(pose.skin[model.anchors.headBone])
+      } else if(entry.pack==='woodlandEdge') {
+        mouth.fromArray(model.anchors.nose)
+        mouth.y-=.012*model.anchors.scale
+        mouth.applyMatrix4(pose.skin[9])
+      } else if(tip&&pose.transforms?.head) {
+        if(a.state==='tongue') pose.transforms.head.multiply(matrix.makeRotationZ(0.12))
+        mouth.copy(tip).applyMatrix4(pose.transforms.head)
+      } else mouth.set(min(p.reach,0.4*model.span),0,0)
+      orient(lookBase,pose.up,pose.forward,pose.bank,pose.pitch)
+      lookBase.position.copy(pose.position)
+      pose.grip??=new Vector3()
+      offset(pose.grip,lookBase,mouth.x*a.scale,mouth.y*a.scale,mouth.z*a.scale)
+    }
+    pose.scale=a.scale
+    pose.visible=!a.hidden&&!a.removed
+    pose.state=a.state
+    pose.seconds=seconds
+    if(a.captor!=null) {
+      const carrier=world.get(a.captor)
+      if(carrier&&['common-vole','wood-mouse','common-shrew'].includes(a.key)) {
+        const hang=smooth(0,0.26,seconds-a.since)
+        const rotation=matrix.makeRotationZ(hang*(-0.19+0.091*sin(9*age)))
+        pose.transforms.head.multiply(rotation)
+        for(const [name,sign] of [['foreLeft',1],['foreRight',1],['hindLeft',-1],['hindRight',-1]]) {
+          const leg=pose.transforms[name],pivot=getPart(model,name)?.pivot
+          if(leg&&pivot) leg.makeRotationZ(sign*hang*0.35).setPosition(pivot)
+        }
+        pose.transforms.tail.multiply(matrix.makeRotationZ(0.63*hang))
+      }
+    }
+    return pose
+  }
+}
+
+
+// An optional batched Three.js layer. Loading, world time and budgets stay
+// with the host. A missing pack is reported, not synchronously fetched.
+export function makeWildlifeLayer({parent,world,models,ground=flat,water=ground,batchFar=true,castShadow=false}={}) {
+  if(!parent?.isObject3D||!world?.actors||!(models instanceof Map)) throw new TypeError('Expected a scene, wildlife world and loaded models')
+  const root=new Group()
+  root.name='Wildlife'
+  parent.add(root)
+  const rigs=new Map(),groups=new Map(),poses=new Map(),requested=new Map(),missing=new Set(),counts=new Map()
+  const visual={},chartPoint=makeFrame(),grasp=new Vector3()
+  const origin=new Vector3(),point=new Vector3(),norm=new Vector3(),direction=new Vector3(),base=makeFrame()
+  const stats={visible:0,near:0,close:0,far:0,calls:0,triangles:0,culled:0,sampled:0,missing:0}
+  const keys=['visible','near','close','far','calls','triangles','culled']
+  const q=new Quaternion(),size=new Vector3(),matrix=new Matrix4(),inverse=new Matrix4()
+  let disposed=false,tongues
+  function line(a,b,f,n) {
+    if(!tongues) {
+      tongues=new InstancedMesh(new CylinderGeometry(0.00094,0.0014,1,6),
+        new MeshStandardMaterial({color:0xbe6462,roughness:0.47}),64)
+      tongues.name='Frog tongues'
+      tongues.frustumCulled=false
+      root.add(tongues)
+    }
+    direction.subVectors(b,a)
+    const length=direction.length()*f
+    if(length<0.0001||n>=64) return n
+    direction.normalize()
+    point.copy(a).addScaledVector(direction,length*0.5)
+    matrix.compose(point,q.setFromUnitVectors(Up,direction),size.set(1,length,1))
+    tongues.setMatrixAt(n,matrix.premultiply(inverse))
+    return n+1
+  }
+  function update(view=null,seconds=world.elapsed) {
+    if(disposed) throw new Error('Disposed wildlife layer')
+    for(const k of keys) stats[k]=0
+    stats.sampled=stats.missing=0
+    poses.clear();requested.clear();missing.clear()
+    counts.clear()
+    const time=max(0,seconds-1/30)
+    for(const [id,rig] of rigs) {
+      if(world.get(id)!==rig.actor||models.get(rig.actor.key)!==rig.model) rigs.delete(id)
+    }
+    for(const a of world.actors) {
+      if(a.hidden||a.removed) continue
+      const model=models.get(a.key)
+      if(!model){missing.add(a.key);stats.missing++;continue}
+      const rule=world.profiles[a.key],chart=rule.water?water:ground
+      world.interpolate(a.id,visual,seconds)
+      // Reject ground animals with one height lookup. Allow for any slope
+      // by expanding the sphere from the contact point to the model centre.
+      let radius=model.radius*1.52
+      if(view&&chart.point&&visual.y===0) {
+        chart.point(visual.x,visual.z,time,origin)
+        radius+=abs(model.foot)
+      } else {
+        sampleSurface(chart,rule,visual,time,base)
+        origin.copy(base.position).addScaledVector(base.up,visual.y-model.foot)
+      }
+      if(view&&!view.visible(origin,radius)) {stats.culled++;continue}
+      let rig=rigs.get(a.id)
+      if(!rig||rig.model!==model) {
+        const display=Object.create(a)
+        rig={actor:a,model,display,sample:makeWildlifePose({world,actor:display,ground,water,model}),next:-Infinity,
+          state:null,pose:null,center:origin.clone()}
+        rigs.set(a.id,rig)
+      }
+      const distance=view?view.eye.distanceTo(origin)/model.span:0
+      const moving=a.carry!=null||a.captor!=null||a.attack||a.hop||a.alarm!=null
+      const interval=moving||distance<14?0:distance<37?1/15:distance<82?1/8:1/4
+      if(!rig.pose||a.state!==rig.state||seconds+1e-8>=rig.next||seconds<rig.at||!interval) {
+        Object.assign(rig.display,visual)
+        rig.pose=rig.sample(time)
+        rig.next=seconds+interval
+        rig.at=seconds
+        rig.state=a.state
+        rig.center.copy(origin)
+        stats.sampled++
+      } else {
+        norm.subVectors(origin,rig.center)
+        rig.pose.position.add(norm)
+        rig.pose.grip?.add(norm)
+        if(rig.pose.feet)for(const foot of rig.pose.feet)foot.position.add(norm)
+        rig.center.copy(origin)
+      }
+      if(!rig.pose?.visible) continue
+      poses.set(a.id,rig.pose)
+      counts.set(a.key,(counts.get(a.key)??0)+1)
+    }
+    root.updateWorldMatrix(true,false)
+    inverse.copy(root.matrixWorld).invert()
+    let n=0
+    for(const [id,pose] of poses) {
+      const a=world.get(id)
+      if(a.captor!=null) {
+        const owner=poses.get(a.captor)
+        if(owner?.grip) {
+          const age=time-a.since,settle=smooth(0,0.246,age)
+          const host=world.get(a.captor),profile=world.profiles[host.key]
+          const leap=profile.attack==='pounce',tongue=profile.attack==='tongue'
+          const hanging=profile.attack==='peck'&&a.key==='earthworm'
+          const grab=tongue?smooth(-.037,.078,age):leap?smooth(.036,.32,age):smooth(-.026,.091,age)
+          const pickup=a.pickup
+          const floor=models.get(a.key).foot*a.scale
+          if(pickup) {
+            const chart=world.profiles[a.key].water?water:ground
+            chart.sample(pickup.x,pickup.z,time,chartPoint)
+            grasp.copy(chartPoint.position).addScaledVector(chartPoint.up,pickup.y-floor)
+            direction.copy(chartPoint.forward).multiplyScalar(cos(pickup.heading)).addScaledVector(chartPoint.across,sin(pickup.heading))
+            const angle=Math.atan2(owner.forward.dot(chartPoint.across),owner.forward.dot(chartPoint.forward))+
+              (hanging?1.109:0)
+            const turn=Math.atan2(sin(angle-pickup.heading),cos(angle-pickup.heading))
+            direction.applyAxisAngle(chartPoint.up,-turn*(hanging?smooth(.045,.194,age):settle))
+          } else direction.copy(owner.forward)
+          if(hanging)orient(pose,owner.up,direction)
+          else orient(pose,owner.up,direction,0.13*settle,settle*(-0.19+0.078*sin(9*time)))
+          pose.position.copy(owner.grip).addScaledVector(pose.up,models.get(a.key).foot*0.57)
+          if(pickup)pose.position.lerp(grasp,1-grab)
+          if(tongue) {
+            n=line(owner.grip,pose.position,1,n)
+            pose.scale*=1-0.98*smooth(.054,.17,age)
+          }
+          if(profile.attack==='peck') {
+            pose.scale*=1-0.86*smooth(0.21,0.744,age)
+            if(pickup)pose.position.addScaledVector(chartPoint.up,max(0,-floor*pose.scale-
+              point.subVectors(pose.position,chartPoint.position).dot(chartPoint.up)))
+          }
+          if(profile.attack==='snap'||profile.attack==='bite') {
+            pose.scale*=1-.897*smooth(.104,.749,age)
+            const span=models.get(a.key).span*pose.scale
+            pose.position.addScaledVector(owner.forward,.31*span*grab)
+            pose.position.addScaledVector(owner.up,-.058*span*grab)
+          }
+          if(pose.feet)for(const f of pose.feet) {
+            offset(f.position,pose,f.x,f.y??models.get(a.key).foot,f.z)
+            f.up.copy(pose.up)
+            f.planted=false
+          }
+        }
+      }
+      if(a.state==='tongue'&&pose.grip) {
+        const b=poses.get(a.target)
+        if(b) n=line(pose.grip,b.position,smooth(0.009,0.067,time-a.since),n)
+      }
+    }
+    if(tongues) {
+      tongues.count=n
+      tongues.visible=n>0
+      if(n) {tongues.instanceMatrix.needsUpdate=true;stats.calls++;stats.triangles+=tongues.geometry.index.count*n/3}
+    }
+    for(const [key,count] of counts) {
+      let slot=groups.get(key)
+      if(!slot||slot.capacity<count||slot.group.model!==models.get(key)) {
+        const capacity=2**Math.ceil(Math.log2(count))
+        slot?.group.dispose()
+        const group=makeAnimalGroup(root,models.get(key),capacity,{batchFar})
+        if(castShadow) for(const row of group.parts) row.mesh.castShadow=!row.side&&!row.coarse
+        slot={group,capacity}
+        groups.set(key,slot)
+      }
+      requested.set(key,slot.group)
+      slot.group.reset(view)
+    }
+    for(const [id,pose] of poses) requested.get(world.get(id).key).place(pose)
+    for(const [key,{group}] of groups) {
+      if(!requested.has(key)) {
+        if(group.model!==models.get(key)) {
+          group.dispose()
+          groups.delete(key)
+          continue
+        }
+        if(!group.root.visible) continue
+        group.reset(view)
+      }
+      const report=group.finish()
+      for(const k of keys) stats[k]+=report[k]
+    }
+    return stats
+  }
+  function dispose() {
+    if(disposed)return
+    disposed=true
+    for(const {group} of groups.values()) group.dispose()
+    tongues?.geometry.dispose();tongues?.material.dispose();tongues?.dispose()
+    groups.clear();rigs.clear();poses.clear();requested.clear();missing.clear();counts.clear()
+    root.removeFromParent()
+  }
+  return {root,stats,poses,missing,update,dispose}
+}

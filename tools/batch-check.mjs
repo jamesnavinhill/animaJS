@@ -24,7 +24,9 @@ await withBrowser(async(browser,url)=>{
       const view=makeAnimalView({nearSpans:0,maxDistance:120}),ground=makeSurface(),home=ground.frame
       const sheet=document.createElement('canvas'),plate=document.createElement('canvas')
       const keys=['common-vole','common-shrew','earthworm','common-frog','fire-salamander','starling',
-        'mute-swan','mallard','kestrel','great-green','garden-ant','honeybee','common-blue']
+        'mute-swan','mallard','kestrel','great-green','garden-ant','honeybee','common-blue',
+        'domestic-cat','red-fox','red-squirrel','roman-snail','common-pipistrelle',
+        'sand-lizard','adder','roach','stickleback']
       plate.width=480
       plate.height=300
       sheet.width=960
@@ -47,7 +49,7 @@ await withBrowser(async(browser,url)=>{
         const act=key==='kestrel'||key==='starling'?'flight':undefined
         const options={model,ground,water:ground,home,perch:()=>home,perchSurface:ground,flower:()=>home,activity:act}
         const sample=makeAnimalMotion(options)
-        const count=key==='starling'?18:4
+        const count=key==='starling'?18:key==='roach'?12:key==='sand-lizard'?7:4
         // The second pass has only the distant GLB available. Exercise
         // both coarse-only streaming and batching against the paired pack.
         const groups=[makeAnimalGroup(scene,model,count),

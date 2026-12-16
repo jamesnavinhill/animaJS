@@ -183,6 +183,10 @@ await withBrowser(async (browser, url) => {
       'common-frog':3.23,'tree-frog':3.2,'marsh-frog':3.16,'glow-worm':1.51,
       robin:1.19,'blue-tit':3.31,goldfinch:3.01,'barn-owl':1.37,'tawny-owl':1.41,
       'eagle-owl':1.49,'great-tit':3.15,wren:3.2,blackbird:3.29,jay:3.23,'mute-swan':3.3,
+      'sand-lizard':.318,'wall-lizard':.346,'grass-snake':.273,'smooth-snake':1.21,adder:1.946,
+      'domestic-cat':.45,'red-fox':.481,'common-pipistrelle':.269,'common-mosquito':.179,
+      'red-squirrel':.528,'brown-hare':.931,'wild-rabbit':1.833,hedgehog:1.43,
+      roach:.74,stickleback:.344,'red-slug':.87,'roman-snail':.229,
     }
     const onLeaf=['leaf','roost','stalk','sway','leap','jump','sally','reed','roof']
     const onEarth=['walk','spring','tucked','trail','scurry']
@@ -203,11 +207,12 @@ await withBrowser(async (browser, url) => {
         const dark=['blackbird','swift','jackdaw','carrion-crow','european-mole','alpine-salamander','starling','coot','moorhen'].includes(key)
         const {motion}=entry
         const folded=['common-blue','brimstone','comma'].includes(key)
-        const surface=key==='earthworm'?mud:swimmer||['skate','skim'].includes(motion)?wet:
+        const airborne=pack==='twilight'||model.kind==='fish'
+        const surface=airborne?null:key==='earthworm'?mud:swimmer||['skate','skim'].includes(motion)?wet:
           (side&&!flying&&entry.habitat==='ground'||model.kind&&!side||onEarth.includes(motion))?soil:
           onLeaf.includes(motion)?leaf:null
         const band=pack==='butterflies'||['forage','flower','hover','feeding','flutter'].includes(motion)
-        scene.background=key==='glow-worm'?night:dark?meadow:pale?river:swimmer||flying?river:
+        scene.background=key==='glow-worm'?night:dark?meadow:pale?river:swimmer||flying||airborne?river:
           side||band?woods:model.kind||surface===soil?humus:surface===leaf||fine.has(key)?woods:paper
         sun.intensity=key==='glow-worm'?1.2:pale?2.54:dark?4.6:3.29
         branch.visible=perched
@@ -234,6 +239,12 @@ await withBrowser(async (browser, url) => {
         if (side) camera.position.set(entry.profile==='owl'?3.76:flying?1.54:key==='mute-swan'?0.183:
           0.26+0.59*Math.abs(Math.sin(t*7.923+entry.length*29.31)),
           flying?2.44:swimmer?0.298:0.192,flying?0.91:1.0).multiplyScalar(4)
+        else if (motion==='hawking') camera.position.set(1.38,1.29,.49)
+        else if (motion==='slither') camera.position.set(.691,2.4,.91)
+        else if (motion==='scuttle') camera.position.set(.72,.673,1)
+        else if (motion==='school') camera.position.set(.339,.066,1)
+        else if (motion==='glide') camera.position.set(.114,.205,1)
+        else if (motion==='stride') camera.position.set(.68,.193,1)
         else if (model.kind==='mammal'||model.kind==='amphibian') camera.position.set(motion==='hop'?0.79:0.45,motion==='crawl'?1.26:0.365,1)
         else if (key==='earthworm') camera.position.set(0.26,1.89,1)
         else if (key==='glow-worm') camera.position.set(-0.664,0.426,1)
@@ -245,14 +256,17 @@ await withBrowser(async (browser, url) => {
         camera.updateMatrixWorld(true)
         bounds.makeEmpty()
         posedBounds.makeEmpty()
-        for (const p of batch.parts) for (let id=0; id<p.mesh.count; id++) {
-          p.mesh.getMatrixAt(id, matrix)
+        for (const p of batch.parts) for (let id=0; id<(p.mesh.isSkinnedMesh?Number(p.mesh.visible):p.mesh.count); id++) {
+          if(p.mesh.isSkinnedMesh) matrix.copy(p.mesh.matrix)
+          else p.mesh.getMatrixAt(id, matrix)
           local.multiplyMatrices(batch.root.matrix,matrix)
           project.multiplyMatrices(camera.matrixWorldInverse,local)
           const attribute = p.geo.attributes.position
           for (let k=0;k<attribute.count;k++) {
-            bounds.expandByPoint(v.fromBufferAttribute(attribute,k).applyMatrix4(project))
-            posedBounds.expandByPoint(v.fromBufferAttribute(attribute,k).applyMatrix4(local))
+            v.fromBufferAttribute(attribute,k)
+            if(p.mesh.isSkinnedMesh) p.mesh.applyBoneTransform(k,v)
+            posedBounds.expandByPoint(v.applyMatrix4(local))
+            bounds.expandByPoint(v.applyMatrix4(camera.matrixWorldInverse))
           }
         }
         posedBounds.getCenter(center)

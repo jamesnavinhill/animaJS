@@ -158,10 +158,13 @@ export interface InsectModelData<K extends string = string> {
   span: number
   foot: number
   head: number | undefined
+  /** Model-specific sockets and rig metadata. Interpret values per species. */
   anchors: Partial<Record<string, Vec3Tuple>> | null
   radius: number
   parts: InsectModelPart[]
   distant?: InsectModelData<K>
+  /** Optional close-range geometry installed by the detail add-on. */
+  close?: InsectModelData<K>
   fit: number | undefined
   focus: Vec3Tuple | undefined
   feet: Vec3Tuple[] | undefined
@@ -208,6 +211,10 @@ export interface InsectPose {
   stride?: number
   bank?: number
   pitch?: number
+  /** Positive uniform scale used by animal and skinned groups. */
+  scale?: number
+  /** Direct bind-to-pose joint transforms for a skinned model. */
+  skin?: Matrix4[]
   contact?: Vector3 | null
   visible?: boolean
   state?: string
@@ -297,6 +304,7 @@ export interface PlanetOcclusion {
 export interface InsectViewOptions {
   maxDistance?: number
   nearSpans?: number
+  closeSpans?: number
   planet?: PlanetOcclusion | null
 }
 
@@ -304,6 +312,7 @@ export interface InsectView {
   eye: Vector3
   maxDistance: number
   nearSpans: number
+  closeSpans: number
   planet: PlanetOcclusion | null
   /** Refresh camera culling data before calling visible for this camera pass. */
   update(camera: Camera): this
@@ -313,6 +322,7 @@ export interface InsectView {
 export interface InsectStats {
   visible: number
   near: number
+  close: number
   far: number
   culled: number
   triangles: number
@@ -626,6 +636,12 @@ export const animalPacks: Readonly<typeof insectPacks & {
   raptors: 'Raptors & owls'
   riverside: 'River birds'
   waterbirds: 'Swimming birds'
+  twilight: 'Midges & bat'
+  freshwater: 'Freshwater fish'
+  gastropods: 'Snails & slugs'
+  carnivores: 'Cat & fox'
+  woodlandEdge: 'Woodland mammals'
+  reptiles: 'Lizards & snakes'
 }>
 
 export type AnimalPackKey = keyof typeof animalPacks
@@ -673,8 +689,11 @@ export type BirdSpeciesIdentity<K extends BirdSpeciesKey = BirdSpeciesKey> = K e
     }
   : never
 
-export type AnimalKind = 'bird' | 'insect' | 'mammal' | 'annelid' | 'amphibian'
-export type AnimalSpeciesMotion = InsectSpeciesMotion | 'bird' | 'glimmer' | 'burrow' | 'dig' | 'creep' | 'hop' | 'crawl'
+export type AnimalKind =
+  | 'bird' | 'insect' | 'mammal' | 'annelid' | 'amphibian' | 'reptile' | 'mollusc' | 'fish'
+export type AnimalSpeciesMotion = InsectSpeciesMotion
+  | 'bird' | 'glimmer' | 'burrow' | 'dig' | 'creep' | 'hop' | 'crawl'
+  | 'stride' | 'bound' | 'amble' | 'scuttle' | 'slither' | 'glide' | 'swarm' | 'hawking' | 'school'
 export type BirdHabitat = 'swim' | 'ground' | 'perch' | 'wade'
 export type BirdActivity = BirdHabitat | 'flight'
 export type BirdProfile =
@@ -695,6 +714,26 @@ export type RegionalAnimalIdentity =
   | { key: 'marsh-frog'; pack: 'amphibians'; kind: 'amphibian'; motion: 'hop' }
   | { key: 'fire-salamander'; pack: 'amphibians'; kind: 'amphibian'; motion: 'crawl' }
   | { key: 'alpine-salamander'; pack: 'amphibians'; kind: 'amphibian'; motion: 'crawl' }
+  | { key: 'common-mosquito'; pack: 'twilight'; kind: 'insect'; motion: 'swarm' }
+  | { key: 'common-midge'; pack: 'twilight'; kind: 'insect'; motion: 'swarm' }
+  | { key: 'common-pipistrelle'; pack: 'twilight'; kind: 'mammal'; motion: 'hawking' }
+  | { key: 'roach'; pack: 'freshwater'; kind: 'fish'; motion: 'school' }
+  | { key: 'stickleback'; pack: 'freshwater'; kind: 'fish'; motion: 'school' }
+  | { key: 'roman-snail'; pack: 'gastropods'; kind: 'mollusc'; motion: 'glide' }
+  | { key: 'red-slug'; pack: 'gastropods'; kind: 'mollusc'; motion: 'glide' }
+  | { key: 'domestic-cat'; pack: 'carnivores'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'red-fox'; pack: 'carnivores'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'red-squirrel'; pack: 'woodlandEdge'; kind: 'mammal'; motion: 'bound' }
+  | { key: 'hedgehog'; pack: 'woodlandEdge'; kind: 'mammal'; motion: 'amble' }
+  | { key: 'brown-hare'; pack: 'woodlandEdge'; kind: 'mammal'; motion: 'bound' }
+  | { key: 'wild-rabbit'; pack: 'woodlandEdge'; kind: 'mammal'; motion: 'bound' }
+  | { key: 'wood-mouse'; pack: 'mammals'; kind: 'mammal'; motion: 'creep' }
+  | { key: 'sand-lizard'; pack: 'reptiles'; kind: 'reptile'; motion: 'scuttle' }
+  | { key: 'wall-lizard'; pack: 'reptiles'; kind: 'reptile'; motion: 'scuttle' }
+  | { key: 'slow-worm'; pack: 'reptiles'; kind: 'reptile'; motion: 'slither' }
+  | { key: 'grass-snake'; pack: 'reptiles'; kind: 'reptile'; motion: 'slither' }
+  | { key: 'smooth-snake'; pack: 'reptiles'; kind: 'reptile'; motion: 'slither' }
+  | { key: 'adder'; pack: 'reptiles'; kind: 'reptile'; motion: 'slither' }
 
 export type AnimalSpeciesIdentity =
   | (InsectSpeciesIdentity & { kind: 'insect' })
@@ -703,6 +742,13 @@ export type AnimalSpeciesIdentity =
 export type AnimalSpeciesKey = AnimalSpeciesIdentity['key']
 export type AnimalSpeciesPack<K extends AnimalSpeciesKey> = Extract<AnimalSpeciesIdentity, { key: K }>['pack']
 export type AnimalSpeciesMotionFor<K extends AnimalSpeciesKey> = Extract<AnimalSpeciesIdentity, { key: K }>['motion']
+
+/** Regional wildlife keys with ecology and life profiles. */
+export type RegionalInsectKey =
+  | 'dragonfly' | 'bumblebee' | 'damselfly' | 'hoverfly' | 'hawk-moth' | 'honeybee'
+  | 'ladybird' | 'earwig' | 'house-fly' | 'cockroach'
+  | Extract<InsectSpeciesIdentity, { pack: 'butterflies' | 'lowlands' }>['key']
+export type RegionalAnimalKey = RegionalInsectKey | Exclude<AnimalSpeciesKey, InsectSpeciesKey>
 
 export type AnimalSpeciesEntry<K extends AnimalSpeciesKey = AnimalSpeciesKey> =
   K extends InsectSpeciesKey
@@ -725,7 +771,7 @@ export type AnimalSpeciesCatalog = Readonly<{
 export const animalSpecies: AnimalSpeciesCatalog
 export const birdKeys: readonly BirdSpeciesKey[]
 /** A host-facing shortlist; it does not assert local occurrence of every animal. */
-export const regionalAnimalKeys: readonly AnimalSpeciesKey[]
+export const regionalAnimalKeys: readonly RegionalAnimalKey[]
 
 export type AnimalPackBase<P extends AnimalPackKey> = P extends InsectPackKey ? PackBase<P> : `animals-${P}`
 export function animalPackFiles<P extends AnimalPackKey>(pack: P): {
@@ -737,13 +783,22 @@ export interface AnimalModelPart extends InsectModelPart {
   copies?: number
 }
 
+export type AnimalModelAnchors<K extends AnimalSpeciesKey> = K extends InsectSpeciesKey
+  | 'glow-worm' | 'earthworm' | 'european-mole' | 'edible-dormouse' | 'common-vole' | 'common-shrew'
+  | 'common-frog' | 'tree-frog' | 'marsh-frog' | 'fire-salamander' | 'alpine-salamander'
+  | 'common-mosquito' | 'common-midge' | 'wood-mouse'
+  ? Partial<Record<string, Vec3Tuple>> | null
+  : Record<string, unknown> | null
+
 export interface AnimalModelData<K extends AnimalSpeciesKey = AnimalSpeciesKey> extends Omit<
   InsectModelData<K>,
-  'parts' | 'motion' | 'kind' | 'distant'
+  'parts' | 'motion' | 'kind' | 'distant' | 'close' | 'anchors'
 > {
   parts: AnimalModelPart[]
   distant?: AnimalModelData<K>
-  kind?: AnimalKind | undefined
+  close?: AnimalModelData<K>
+  anchors: AnimalModelAnchors<K>
+  kind?: Extract<AnimalSpeciesIdentity, { key: K }>['kind'] | undefined
   motion: AnimalSpeciesMotionFor<K> | undefined
 }
 
@@ -770,6 +825,17 @@ export interface AnimalPose extends InsectPose {
   wingAngle?: number
   wingSweep?: number
   wingRoll?: number
+  /** Articulated mammal contact pads where the rig exposes them. */
+  paws?: AnimalPawPose[]
+  /** Reach point used for feeding, strikes, and carried prey. */
+  grip?: Vector3
+  breath?: number
+  headLook?: number
+}
+
+export interface AnimalPawPose {
+  position: Vector3
+  planted: boolean
 }
 
 export interface AnimalMotionBaseOptions {
@@ -784,6 +850,34 @@ export interface AnimalMotionBaseOptions {
   path?: (seconds: number, out: Vector2) => Vector2 | void
 }
 
+export type CarnivoreGait = 'walk' | 'stalk' | 'trot' | 'run' | 'jump' | 'sit' | 'groom' | 'sleep' | 'idle'
+export type AnimalSeason = 'spring' | 'summer' | 'autumn' | 'winter'
+export type AnimalWeather = 'sun' | 'cloud' | 'rain'
+
+/** Seekable pose input shared by the public animal motion factories. */
+export interface AnimalMotionFrame extends InsectMotionFrame {
+  heading?: number
+  bank?: number
+  pitch?: number
+  alarm?: number
+  state?: string
+  action?: string
+  gait?: CarnivoreGait
+  jumpPhase?: number
+  jumpSeconds?: number
+  pathDistance?: number
+  hopPhase?: number
+  /** Earthworm drape, from resting on the ground to hanging from a bill. */
+  suspension?: number
+  strideWeight?: number
+  lookYaw?: number
+  lookDown?: number
+  bite?: number
+  season?: AnimalSeason
+  weather?: AnimalWeather
+  hour?: number
+}
+
 export type AnimalMotionOptions<K extends AnimalSpeciesKey = AnimalSpeciesKey> = K extends AnimalSpeciesKey
   ? AnimalMotionBaseOptions & { model: AnimalModel<K> } & (
       K extends BirdSpeciesKey ? {
@@ -795,7 +889,7 @@ export type AnimalMotionOptions<K extends AnimalSpeciesKey = AnimalSpeciesKey> =
   : never
 
 export interface AnimalMotion {
-  (frame: InsectMotionFrame): AnimalPose | null
+  (frame: AnimalMotionFrame): AnimalPose | null
 }
 
 export function animalLibrary(gltf: GLTF, distant?: GLTF | null): AnimalLibrary

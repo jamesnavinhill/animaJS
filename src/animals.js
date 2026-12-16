@@ -5,6 +5,8 @@ export const animalPacks = Object.freeze({
   litter: 'Soil & leaf litter', mammals: 'Small mammals', amphibians: 'Frogs & salamanders',
   hedges: 'Garden birds', farmland: 'Farmland birds', treetops: 'Woodland birds',
   streets: 'Town birds', raptors: 'Raptors & owls', riverside: 'River birds', waterbirds: 'Swimming birds',
+  twilight: 'Midges & bat', freshwater: 'Freshwater fish', gastropods: 'Snails & slugs',
+  carnivores: 'Cat & fox', woodlandEdge: 'Woodland mammals', reptiles: 'Lizards & snakes',
 })
 
 // Length and open span in cm are art targets for this model, and the beat
@@ -103,6 +105,44 @@ for(const [pack,rows] of Object.entries(birds)) for(const [key,name,latin,length
   entries.push({key,name,latin,pack,kind:'bird',motion:'bird',length:length*0.01,span:span*0.01,
     profile,beat,habitat,activity:preferred?'flight':habitat})
 }
+for (const [pack, kind, animals] of [
+  ['carnivores','mammal',[
+    ['domestic-cat','Domestic cat','Felis catus','stride'],
+    ['red-fox','Red fox','Vulpes vulpes','stride'],
+  ]],
+  ['woodlandEdge','mammal',[
+    ['red-squirrel','Eurasian red squirrel','Sciurus vulgaris','bound'],
+    ['hedgehog','European hedgehog','Erinaceus europaeus','amble'],
+    ['brown-hare','European brown hare','Lepus europaeus','bound'],
+    ['wild-rabbit','European rabbit','Oryctolagus cuniculus','bound'],
+  ]],
+  ['reptiles','reptile',[
+    ['sand-lizard','Sand lizard','Lacerta agilis','scuttle'],
+    ['wall-lizard','Common wall lizard','Podarcis muralis','scuttle'],
+    ['slow-worm','Slow worm','Anguis fragilis','slither'],
+    ['grass-snake','Grass snake','Natrix natrix','slither'],
+    ['smooth-snake','Smooth snake','Coronella austriaca','slither'],
+    ['adder','European adder','Vipera berus','slither'],
+  ]],
+  ['mammals','mammal',[
+    ['wood-mouse','Wood mouse','Apodemus sylvaticus','creep'],
+  ]],
+  ['gastropods','mollusc',[
+    ['roman-snail','Roman snail','Helix pomatia','glide'],
+    ['red-slug','Red slug','Arion rufus','glide'],
+  ]],
+  ['twilight','insect',[
+    ['common-mosquito','Common house mosquito','Culex pipiens','swarm'],
+    ['common-midge','Plumed midge','Chironomus plumosus','swarm'],
+  ]],
+  ['twilight','mammal',[
+    ['common-pipistrelle','Common pipistrelle','Pipistrellus pipistrellus','hawking'],
+  ]],
+  ['freshwater','fish',[
+    ['roach','Common roach','Rutilus rutilus','school'],
+    ['stickleback','Three-spined stickleback','Gasterosteus aculeatus','school'],
+  ]],
+]) for(const [key,name,latin,motion] of animals) entries.push({key,name,latin,kind,pack,motion})
 export const animalSpecies=Object.freeze(Object.fromEntries(entries.map(e=>[e.key,Object.freeze(e)])))
 export const birdKeys=Object.freeze(entries.filter(e=>e.kind==='bird').map(e=>e.key))
 export const regionalAnimalKeys=Object.freeze([...centralEuropeanKeys,...entries.filter(e=>!insectSpecies[e.key]).map(e=>e.key)])

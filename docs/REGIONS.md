@@ -1,8 +1,8 @@
-# Central Europe · 98 shortlist candidates
+# Central Europe · 118 regional candidates
 
 [![Six animals from the regional selection](media/wildlife.webp)](https://maxliebscher.github.io/animaJS/?catalog=regional&pause)
 
-The animaJS catalogue contains **151 models**. The **98 Central European candidates** include the 31 insects below, 56 birds, five amphibians, four small mammals, one glow-worm and one earthworm. Some of the other 53 models may also occur in Central Europe. Verify local presence for each map. Of the 84 entries in the original [insect catalogue](../src/species.js), 71 have a species or subspecies label and 13 are identified to genus. The [full catalogue](../src/animals.js) also includes the common glow-worm and the other animals.
+The animaJS catalogue contains **171 models**. The **118 Central European candidates** include 34 insects, 56 birds, 12 mammals, six reptiles, five amphibians, two freshwater fish, two gastropods and one earthworm. Some of the other 53 models may also occur in Central Europe. Verify local presence for each map. Of the 84 entries in the original [insect catalogue](../src/species.js), 71 have a species or subspecies label and 13 are identified to genus. The [full catalogue](../src/animals.js) also includes the common glow-worm and the other animals.
 
 Use the windows below as broad adult activity cues. Weather, altitude, generation and latitude can shift the dates. Confirm the location, period and contact surface before enabling a population. The lab keeps its sample controls independent of these notes so any specimen can be studied.
 
@@ -56,7 +56,7 @@ The first five entries below use core motion factories. The other 26 use the sam
 
 The shortlist deliberately leaves open the choice of a particular local `Carabus`, `Gyrinus` or `Limnephilus`. A genus-level model can still serve as a motion test. Keep `water-strider` (*Aquarius elongatus*) separate from `pond-skater` (*Gerris lacustris*), and `swallowtail` (*Papilio polytes*) separate from `old-world-swallowtail` (*Papilio machaon*). The references informed selection and placement. No photographs, illustrations or species-guide text were imported.
 
-## Added animals · 67
+## Added animals · 87
 
 Each bird pack groups eight models that a host can load together. Check local records for distribution. The NABU [bird portraits](https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets) provide habitat and seasonal filters for checking candidates. Source-backed examples include [garden birds](https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/unsere-haeufigsten-gartenvoegel-im-portraet), [great spotted woodpecker](https://www.lbv.de/ratgeber/naturwissen/artenportraits/detail/buntspecht/), [mallard](https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/stockente), [black-headed gull](https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/lachmoewe), [skylark song-flight](https://www.nabu.de/natur-und-artenwissen/voegel/vogelwissen-und-verhalten/hoch-in-der-luft-oder-aus-der-vollen-deckung) and [red kite](https://baden-wuerttemberg.nabu.de/natur-und-artenwissen/voegel/vogelportraets/greifvoegel/der-rotmilan). Use these references to guide habitat and behaviour.
 
@@ -70,7 +70,7 @@ Each bird pack groups eight models that a host can load together. Check local re
 | River birds | White stork, common crane, grey heron, great egret, common kingfisher, black-headed gull, common tern, great cormorant |
 | Swimming birds | Mallard, mute swan, greylag goose, Canada goose, Eurasian coot, common moorhen, great crested grebe, tufted duck |
 
-### Habitat details for the other 11 animals
+### Habitat details beyond the bird packs
 
 - **Five amphibians** · Place the common frog and European tree frog at damp edges with access to breeding water. The tree frog also uses shrubs and wet meadow cover ([NABU on the grass frog](https://www.nabu.de/natur-und-artenwissen/amphibien-und-reptilien/portraets-amphibien-und-reptilien/in-allen-wassern-zuhause), [NABU Baden-Württemberg on the tree frog](https://baden-wuerttemberg.nabu.de/natur-und-artenwissen/amphibien-und-reptilien/amphibien/portraets/ein-portraet-des-laubfroschs)). Keep the marsh frog close to larger, vegetated still waters or quiet river reaches ([Brandenburg LfU](https://lfu.brandenburg.de/lfu/de/aufgaben/natur/tiere-und-pflanzen/amphibien-und-reptilien/froschportal/seefrosch/)). Adult fire salamanders belong on damp forest floors near cool spring streams ([NABU](https://www.nabu.de/natur-und-artenwissen/amphibien-und-reptilien/portraets-amphibien-und-reptilien/der-feuersalamander)). In Germany, restrict the alpine salamander to the Alps ([NABU](https://www.nabu.de/natur-und-artenwissen/amphibien-und-reptilien/portraets-amphibien-und-reptilien/der-alpensalamander-ist-lurch-des-jahres-2026)).
 - **Four small mammals** · The European mole moves through underground tunnels, with surface mounds marking excavation ([NABU](https://www.nabu.de/natur-und-artenwissen/saeugetiere/portraets-saeugetiere/beim-maulwurf-zu-besuch)). The common vole uses burrows and surface paths in short grass and fields ([German Wildlife Foundation](https://www.deutschewildtierstiftung.de/wildtiere/feldmaus)). The common shrew favours moist, vegetated ground ([Bavarian Environment Agency](https://www.lfu.bayern.de/publikationen/get_pdf.htm?art_nr=lfu_nat_00455&pdf_nr=0#page=13)). The edible dormouse is a nocturnal climber with a long hibernation period ([City of Cologne](https://www.stadt-koeln.de/artikel/71333/index.html)).
@@ -78,9 +78,23 @@ Each bird pack groups eight models that a host can load together. Check local re
 
 The [grey heron](https://www.nabu.de/natur-und-artenwissen/voegel/vogelportraets/graureiher) draws its neck back in flight. Compare the stretched neck of the crane or white stork. The grebe has individual toe lobes, following the [NABU guide to waterbirds](https://schleswig-holstein.nabu.de/imperia/md/images/schleswig-holstein/katingerwatt/naturerleben/naturfuehrer_080306.pdf#page=56).
 
+### New field studies
+
+These are starting points for placing actors in a game. The [regional profiles](../src/life-profiles.js) supply food, cover and nursery choices. The [site filters](../src/ecology.js) separately determine activity. Give animals access to the relevant parts of the map.
+
+| Setting | Models and placement cues |
+| --- | --- |
+| Garden paths and field margins | Let the domestic cat stalk from low cover and the red fox approach from the hedge. The [wood mouse](https://www.wildlifetrusts.org/wildlife-explorer/mammals/wood-mouse) can retreat to litter or a burrow. The domestic cat is a companion animal in this selection. |
+| Woodland edge | Leave a route to the canopy for the Eurasian red squirrel. Place the European hedgehog near cover after dark. Use open grass for the long-legged European brown hare and burrows for the shorter-eared [European rabbit](https://mammal.org.uk/british-mammals/european-rabbit). Compare [hare and rabbit silhouettes](https://rspca-brighton.org.uk/wp-content/uploads/2022/05/Rabbits-and-hares.pdf#page=4). |
+| Warm banks and dry walls | The sand lizard and common wall lizard use four feet. The slow worm is a legless lizard. Use leaf litter as its shelter. Compare the [BUND identification guide](https://www.bund-naturschutz.de/fileadmin/Bilder_und_Dokumente/Themen/Umweltbildung/Artenkenntnis_f%C3%BCr_Einsteiger_innen/Bestimmungsschluessel_Eidechsen.pdf#page=1) and the [sand lizard habitat notes](https://www.nabu-station.de/artenschutz/zauneidechse/). |
+| Sunlit edges and wet margins | Look for the pale collar on the grass snake, paired markings on the smooth snake and zigzag on the European adder. In the lab, the grass snake can pursue frogs by the water. Check the [Bavarian Environment Agency guide](https://www.lfu.bayern.de/publikationen/get_pdf.htm?art_nr=lfu_nat_00189#page=2) and local records before placing snakes. |
+| After rain | The Roman snail has a rounded [spiral shell with a pale lip](https://www.weichtiere.at/Schnecken/land/weinberg/bestimmung.html). Look for the [breathing pore at the mantle](https://www.weichtiere.at/Schnecken/land/weinberg/koerperbau.html) on its right side. Both it and the red slug follow the damp litter layer. Keep a dry refuge available. See the [Bavarian Academy field guide](https://www.anl.bayern.de/projekte/tierelive/doc/012_schnecken_ges_ba.pdf#page=30). |
+| Pond at dusk | The common house mosquito and plumed midge form loose groups near water. A [common pipistrelle](https://www.bats.org.uk/about-bats/what-are-bats/uk-bats/common-pipistrelle) can intercept them. Give it open air over the bank and a cavity or roof to retreat to. See [NABU’s comparison of small bats](https://www.nabu.de/natur-und-artenwissen/saeugetiere/fledermaeuse/zwergfledermaus-und-mueckenfledermaus). |
+| Below the surface | Give common roach enough room to turn in a school. Three-spined sticklebacks have a separate dorsal spine rig. Provide reed cover and a water-only movement mask. See the [Upper Austrian fisheries guide](https://www.lfvooe.at/fische/dreistachliger-stichling/). |
+
 ## Host filtering and placement
 
-The [ecology presets](../src/ecology.js) help a host choose candidates for an authored tile. `selectAnimals(site)` filters the 98-key shortlist by biome, month, local hour, weather, nearby water, moisture, cover, flowers and artificial light. `animalActivity(key, site)` gives the active state, a reason when inactive, and a surface layer. Call these when a tile or its weather changes, then map the returned layer—such as grass, soil, litter, flowers, shrubs, wood, canopy, buildings, water, shore or air—to a real host surface before placing or loading the animal. The host provides coordinates and geometry for each selected key.
+The [ecology presets](../src/ecology.js) help a host choose candidates for an authored tile. `selectAnimals(site)` filters the 118-key shortlist by biome, month, local hour, weather, nearby water, moisture, cover, flowers and artificial light. `animalActivity(key, site)` gives the active state, a reason when inactive, and a surface layer. Call these when a tile or its weather changes, then map the returned layer—such as grass, soil, litter, flowers, shrubs, wood, canopy, buildings, water, shore or air—to a real host surface before placing or loading the animal. The host provides coordinates and geometry for each selected key.
 
 Month windows, moisture and cover thresholds are adjustable game parameters. Match them to the landscape and local records.
 

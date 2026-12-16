@@ -94,8 +94,8 @@ function farBatch(group,rows) {
 }
 
 export function makeAnimalGroup(parent,model,capacity,{batchFar=false}={}) {
-  const group=makeInsectGroup(parent,model,capacity)
-  if(!batchFar||(!model.distant&&model.lod!==1)) return group
+  const group=makeInsectGroup(parent,model,capacity,batchFar)
+  if(model.anchors?.skin||!batchFar||(!model.distant&&model.lod!==1)) return group
   const materials=new Map()
   for(const row of group.parts) {
     const mat=row.mesh.material

@@ -73,13 +73,13 @@ export function makeSurface({ origin = new Vector3(), up = new Vector3(0, 1, 0),
 
 // One update per camera pass. A proper segment/sphere test also keeps a high
 // flyer visible just beyond the horizon. World distances are centre distances.
-export function makeInsectView({ maxDistance = 12, nearSpans = 19, planet = null } = {}) {
-  if (!(maxDistance > 0) || !(nearSpans >= 0)) throw new RangeError('Invalid visibility settings')
+export function makeInsectView({ maxDistance = 12, nearSpans = 19, closeSpans = 3.65, planet = null } = {}) {
+  if (!(maxDistance > 0) || !(nearSpans >= 0) || !(closeSpans >= 0)) throw new RangeError('Invalid visibility settings')
   const eye = new Vector3(), delta = new Vector3(), toCenter = new Vector3()
   const sphere = new Sphere(), frustum = new Frustum(), vp = new Matrix4()
   let ready = false
   return {
-    eye, maxDistance, nearSpans, planet,
+    eye, maxDistance, nearSpans, closeSpans, planet,
     update(camera) {
       camera.updateWorldMatrix(true, false)
       eye.setFromMatrixPosition(camera.matrixWorld)

@@ -10,6 +10,10 @@ const profiles = {
     cycle: 2.45, pause: 8.6, rest: 1.25, stride: [0.005, 0.004], lift: [0.0027, 0.0032],
     bob: 0.00045, path: [0.0058, 0.0028],
   },
+  'wood-mouse': {
+    cycle: 0.398, pause: 3.17, rest: 0.92, stride: [0.008, 0.012], lift: [0.0026, 0.0032],
+    bob: 0.00087, path: [0.0058, 0.0033],
+  },
   'common-vole': {
     cycle: 0.63, pause: 4.2, rest: 0.72, stride: [0.005, 0.006], lift: [0.0014, 0.0016],
     bob: 0.00035, path: [0.0026, 0.0013],
@@ -202,6 +206,14 @@ export function makeMammal({ model, ground, path, phase = 0 } = {}) {
       eTail.set(0.06 * Math.sin(cycle * 1.8), 0.09 * Math.sin(cycle * 0.83), 0.08 * Math.sin(cycle * 1.1), 'XYZ')
       pose.state = paused ? 'resting' : dig ? 'digging' : 'walking'
       pose.action = paused ? 'Pausing' : dig ? 'Digging' : 'Walking'
+    } else if (model.key === 'wood-mouse') {
+      const survey = paused ? 1 : smooth(-0.2, 0, pausePhase)
+      eHead.set(0.048*Math.sin(seconds*4.6),0.21*survey*Math.sin(seconds*3.1)+0.051*Math.sin(seconds*8.6),
+        0.143*survey+0.042*Math.sin(seconds*14.12),'XYZ')
+      eTail.set(0.038*Math.sin(cycle*1.1),0.154*Math.sin(seconds*3.28+0.68),
+        -0.024-0.022*Math.sin(seconds*3.63),'XYZ')
+      pose.state=paused?'listening':'scurrying'
+      pose.action=paused?'Listening':'Scurrying'
     } else if (model.key === 'common-vole') {
       const sniff = paused || (!path && pausePhase > -0.2)
       const sniffEase = paused ? 1 : smooth(-0.2, 0, pausePhase)

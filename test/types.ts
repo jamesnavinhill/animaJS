@@ -36,6 +36,7 @@ import type {
   AnimalKind,
   AnimalLibrary,
   AnimalModel,
+  AnimalMotionFrame,
   AnimalPackKey,
   AnimalPose,
   AnimalSpeciesIdentity,
@@ -61,7 +62,25 @@ import type {
   InsectSpeciesMotionFor,
   InsectSpeciesPack,
   InsectSpeciesKey,
+  RegionalAnimalKey,
 } from '../src/index.js'
+import {
+  createWildlife,
+  marginPatches,
+  wildlifeProfiles,
+} from '../src/wildlife.js'
+import type {
+  WildlifeAttackStyle,
+  WildlifeActor,
+  WildlifeEvent,
+  WildlifePatch,
+  WildlifeProfile,
+  WildlifeSpeciesKey,
+  WildlifeWorld,
+} from '../src/wildlife.js'
+import { makeWildlifeLayer, makeWildlifePose } from '../src/wildlife-motion.js'
+import type { WildlifeLayerStats } from '../src/wildlife-motion.js'
+import { addCloseDetail } from '../src/detail.js'
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2)
   ? true
@@ -390,7 +409,8 @@ void allSpeciesKeys
 void allPackKeys
 
 const allAnimalPackKeys = [
-  ...allPackKeys, 'litter', 'mammals', 'amphibians', 'hedges', 'farmland', 'treetops', 'streets', 'raptors', 'riverside', 'waterbirds',
+  ...allPackKeys, 'litter', 'mammals', 'amphibians', 'hedges', 'farmland', 'treetops', 'streets', 'raptors', 'riverside',
+  'waterbirds', 'twilight', 'freshwater', 'gastropods', 'carnivores', 'woodlandEdge', 'reptiles',
 ] as const satisfies readonly AnimalPackKey[]
 type AllAnimalPacksAreListed = Expect<Equal<typeof allAnimalPackKeys[number], AnimalPackKey>>
 
@@ -413,10 +433,51 @@ const birdPackByKey = {
 } as const satisfies { [K in BirdSpeciesKey]: BirdPackFor<K> }
 type EveryBirdPackKeyIsMapped = Expect<Equal<keyof typeof birdPackByKey, BirdSpeciesKey>>
 type BirdRuntimeKeysAreExact = Expect<Equal<typeof birdKeys[number], BirdSpeciesKey>>
+type AddedAnimalKey = Exclude<AnimalSpeciesKey, InsectSpeciesKey | BirdSpeciesKey>
+const addedAnimalSpecies = {
+  'glow-worm': ['litter', 'insect', 'glimmer'],
+  earthworm: ['litter', 'annelid', 'burrow'],
+  'european-mole': ['mammals', 'mammal', 'dig'],
+  'edible-dormouse': ['mammals', 'mammal', 'creep'],
+  'common-vole': ['mammals', 'mammal', 'creep'],
+  'common-shrew': ['mammals', 'mammal', 'creep'],
+  'common-frog': ['amphibians', 'amphibian', 'hop'],
+  'tree-frog': ['amphibians', 'amphibian', 'hop'],
+  'marsh-frog': ['amphibians', 'amphibian', 'hop'],
+  'fire-salamander': ['amphibians', 'amphibian', 'crawl'],
+  'alpine-salamander': ['amphibians', 'amphibian', 'crawl'],
+  'common-mosquito': ['twilight', 'insect', 'swarm'],
+  'common-midge': ['twilight', 'insect', 'swarm'],
+  'common-pipistrelle': ['twilight', 'mammal', 'hawking'],
+  roach: ['freshwater', 'fish', 'school'],
+  stickleback: ['freshwater', 'fish', 'school'],
+  'roman-snail': ['gastropods', 'mollusc', 'glide'],
+  'red-slug': ['gastropods', 'mollusc', 'glide'],
+  'domestic-cat': ['carnivores', 'mammal', 'stride'],
+  'red-fox': ['carnivores', 'mammal', 'stride'],
+  'red-squirrel': ['woodlandEdge', 'mammal', 'bound'],
+  hedgehog: ['woodlandEdge', 'mammal', 'amble'],
+  'brown-hare': ['woodlandEdge', 'mammal', 'bound'],
+  'wild-rabbit': ['woodlandEdge', 'mammal', 'bound'],
+  'wood-mouse': ['mammals', 'mammal', 'creep'],
+  'sand-lizard': ['reptiles', 'reptile', 'scuttle'],
+  'wall-lizard': ['reptiles', 'reptile', 'scuttle'],
+  'slow-worm': ['reptiles', 'reptile', 'slither'],
+  'grass-snake': ['reptiles', 'reptile', 'slither'],
+  'smooth-snake': ['reptiles', 'reptile', 'slither'],
+  adder: ['reptiles', 'reptile', 'slither'],
+} as const satisfies {
+  [K in AddedAnimalKey]: readonly [
+    AnimalSpeciesPack<K>,
+    Extract<AnimalSpeciesIdentity, { key: K }>['kind'],
+    AnimalSpeciesMotionFor<K>,
+  ]
+}
+type AddedAnimalKeysAreComplete = Expect<Equal<keyof typeof addedAnimalSpecies, AddedAnimalKey>>
+type RegionalKeysAreNarrowed = Expect<Equal<typeof regionalAnimalKeys[number], RegionalAnimalKey>>
 type EveryAnimalIdentityIsCovered = Expect<Equal<
   AnimalSpeciesIdentity['key'],
-  InsectSpeciesKey | keyof typeof birdPackByKey | 'glow-worm' | 'earthworm' | 'european-mole' | 'edible-dormouse'
-  | 'common-vole' | 'common-shrew' | 'common-frog' | 'tree-frog' | 'marsh-frog' | 'fire-salamander' | 'alpine-salamander'
+  InsectSpeciesKey | keyof typeof birdPackByKey | keyof typeof addedAnimalSpecies
 >>
 type AnimalIdentityKindsAreComplete = Expect<Equal<AnimalSpeciesIdentity['kind'], AnimalKind>>
 type AnimalIdentityMotionsAreComplete = Expect<Equal<AnimalSpeciesIdentity['motion'], AnimalSpeciesMotion>>
@@ -434,6 +495,12 @@ animalPackFiles('core').near satisfies 'insects.glb'
 animalPackFiles('lowlands').far satisfies 'insects-lowlands-far.glb'
 animalPackFiles('hedges').near satisfies 'animals-hedges.glb'
 animalPackFiles('waterbirds').far satisfies 'animals-waterbirds-far.glb'
+animalPackFiles('twilight').near satisfies 'animals-twilight.glb'
+animalPackFiles('freshwater').far satisfies 'animals-freshwater-far.glb'
+animalPackFiles('gastropods').near satisfies 'animals-gastropods.glb'
+animalPackFiles('carnivores').far satisfies 'animals-carnivores-far.glb'
+animalPackFiles('woodlandEdge').near satisfies 'animals-woodlandEdge.glb'
+animalPackFiles('reptiles').far satisfies 'animals-reptiles-far.glb'
 
 const animals: AnimalLibrary = animalLibrary(gltf, gltf)
 animalSpecies['blackbird'].kind satisfies 'bird'
@@ -503,6 +570,160 @@ if (masonBeeModel) {
   motion({ seconds: 1 }) satisfies AnimalPose | null
 }
 
+animalSpecies['common-mosquito'].kind satisfies 'insect'
+animalSpecies['common-mosquito'].pack satisfies 'twilight'
+animalSpecies['common-mosquito'].motion satisfies 'swarm'
+animalSpecies['common-midge'].kind satisfies 'insect'
+animalSpecies['common-pipistrelle'].kind satisfies 'mammal'
+animalSpecies['common-pipistrelle'].motion satisfies 'hawking'
+animalSpecies.roach.kind satisfies 'fish'
+animalSpecies.stickleback.pack satisfies 'freshwater'
+animalSpecies['roman-snail'].kind satisfies 'mollusc'
+animalSpecies['red-slug'].motion satisfies 'glide'
+animalSpecies['domestic-cat'].pack satisfies 'carnivores'
+animalSpecies['red-squirrel'].motion satisfies 'bound'
+animalSpecies.hedgehog.motion satisfies 'amble'
+animalSpecies['sand-lizard'].kind satisfies 'reptile'
+animalSpecies['wall-lizard'].motion satisfies 'scuttle'
+animalSpecies['slow-worm'].motion satisfies 'slither'
+animalSpecies['grass-snake'].pack satisfies 'reptiles'
+// @ts-expect-error twilight insects are wildlife species, not insectSpecies catalogue entries
+insectSpecies['common-mosquito']
+
+type WildlifeProfilesCoverTheRegionalCatalogue = Expect<Equal<keyof typeof wildlifeProfiles, RegionalAnimalKey>>
+type WildlifeProfileKeysAreRegional = Expect<Equal<WildlifeSpeciesKey, RegionalAnimalKey>>
+const foxProfile: WildlifeProfile<'red-fox'> = wildlifeProfiles['red-fox']
+foxProfile.kind satisfies 'mammal'
+foxProfile.attack satisfies WildlifeAttackStyle | undefined
+foxProfile.prey[0] satisfies WildlifeSpeciesKey | undefined
+// @ts-expect-error tropical display insects do not have a regional ecology profile
+wildlifeProfiles['hercules-beetle']
+
+const world = createWildlife({
+  seed: 87,
+  limit: 24,
+  site: { biome: 'woodland', afterRain: true },
+  population: { 'red-fox': 1, 'common-vole': 3, 'roman-snail': 2 },
+  animals: [
+    { id: 'fox-1', key: 'red-fox', sex: 'f', age: 2 },
+    { key: 'common-vole', x: 0.1, z: 0.2, energy: 0.8 },
+  ],
+  patches: [{ id: 'nest', kind: 'burrow', x: 0, z: 0, cover: 0.9 }],
+  profiles: { 'red-fox': { dash: 3.2, prey: ['common-vole'] } },
+})
+const typedWorld: WildlifeWorld = world
+const foxActor = world.spawn({ id: 'fox-2', key: 'red-fox', sex: 'f' })
+const snailPatch = world.addPatch({ id: 2, kind: 'leaf', x: 0.4, z: -0.2, amount: 0.6 })
+snailPatch.species satisfies string | null
+const updatedPatch: WildlifePatch = world.updatePatch(snailPatch.id, { cover: 0.7 })
+updatedPatch.amount satisfies number
+world.removePatch(updatedPatch.id) satisfies boolean
+const worldStats = world.step(1 / 30, {
+  site: { weather: 'rain', moisture: 0.91 },
+  eye: { x: 0, y: 1.6, z: 0 },
+  players: [{ id: 'player', x: 1, z: 0, noise: 0.5 }],
+})
+worldStats.births satisfies number
+const events: WildlifeEvent[] = world.drainEvents()
+events[0]?.key satisfies WildlifeSpeciesKey | undefined
+world.count('red-fox') satisfies number
+const spawnedFox = world.spawn({ key: 'red-fox', id: 22 })
+spawnedFox?.key satisfies 'red-fox' | undefined
+world.elapsed satisfies number
+const interpolation = world.interpolate(22, { x: 0 }, world.elapsed)
+interpolation?.heading satisfies number | undefined
+interpolation?.distance satisfies number | undefined
+// @ts-expect-error interpolation output must be a writable coordinate record
+world.interpolate(22, 'origin')
+// @ts-expect-error elapsed is read-only simulation time
+world.elapsed = 3
+// @ts-expect-error this display-only insect has no regional simulation profile
+world.spawn({ key: 'hercules-beetle' })
+// @ts-expect-error regional populations only accept known wildlife keys
+createWildlife({ population: { 'house-spider': 1 } })
+// @ts-expect-error profile overrides cannot change the species identity
+createWildlife({ profiles: { 'red-fox': { kind: 'reptile' } } })
+
+const birdRule = habitatRules['blackbird']
+birdRule.cycle satisfies 'any' | 'day' | 'sun' | 'night' | 'dusk' | 'glow' | 'damp' | 'frog' | 'crepuscular' | 'swarm'
+selectAnimals({ biome: 'town', hour: 5, sunrise: 6.25, sunset: 19.5, afterRain: true })
+// @ts-expect-error ecology cycles use the current closed set
+const invalidCycle: HabitatRule['cycle'] = 'midnight'
+
+const foxModel = animals.get('red-fox')
+if (foxActor && foxModel) {
+  foxActor.pickup = { x: 0, y: 0.1, z: 0, heading: 0.4 }
+  foxActor.pickup?.heading satisfies number | undefined
+  const sampler = makeWildlifePose({ world, actor: foxActor, model: foxModel, ground })
+  const wildlifePose = sampler(2.5)
+  wildlifePose?.scale satisfies number | undefined
+  wildlifePose?.skin?.[0] satisfies Matrix4 | undefined
+  wildlifePose?.paws?.[0]?.position satisfies Vector3 | undefined
+  wildlifePose?.paws?.[0]?.planted satisfies boolean | undefined
+
+  const motion = makeAnimalMotion({ model: foxModel, ground })
+  const frame: AnimalMotionFrame = {
+    seconds: 2,
+    gait: 'jump',
+    jumpPhase: 0.48,
+    strideWeight: 0.9,
+    lookYaw: 0.2,
+    lookDown: 0.1,
+    bite: 0.4,
+    heading: 1.2,
+  }
+  const animalPose = motion(frame)
+  animalPose?.skin?.[0] satisfies Matrix4 | undefined
+  animalPose?.scale satisfies number | undefined
+  // @ts-expect-error carnivore gaits are constrained to the public gait names
+  motion({ seconds: 2, gait: 'hop' })
+  // @ts-expect-error jump phase must be numeric
+  motion({ seconds: 2, gait: 'jump', jumpPhase: 'takeoff' })
+
+  const beforeDetail: AnimalModel<'red-fox'> | undefined = foxModel.close
+  const foxGroup = makeAnimalGroup(new Group(), foxModel, 2)
+  foxGroup.stats.close satisfies number
+  foxGroup.dispose()
+  addCloseDetail(foxModel, { density: 0.75 })
+  const afterDetail: AnimalModel<'red-fox'> | undefined = foxModel.close
+  void beforeDetail
+  void afterDetail
+  // @ts-expect-error detail density is limited to positive numbers
+  addCloseDetail(foxModel, { density: 'dense' })
+  const birdModel = animals.get('blackbird')
+  if (birdModel) {
+    // @ts-expect-error the simulator actor and rig must represent the same species
+    makeWildlifePose({ world, actor: foxActor, model: birdModel })
+  }
+}
+
+const closeView = makeAnimalView({ closeSpans: 2.4, nearSpans: 18 }).update(camera)
+closeView.closeSpans satisfies number
+const wildlifeLayer = makeWildlifeLayer({ parent: new Group(), world, models: animals, ground, batchFar: true })
+const layerStats: WildlifeLayerStats = wildlifeLayer.update(closeView, world.time)
+layerStats.sampled satisfies number
+wildlifeLayer.poses.get('fox-1')?.scale satisfies number | undefined
+wildlifeLayer.missing.has('red-fox') satisfies boolean
+wildlifeLayer.dispose()
+// @ts-expect-error makeWildlifeLayer requires a Three.js scene parent
+makeWildlifeLayer({ parent: {}, world, models: animals })
+// @ts-expect-error closeSpans is numeric
+makeAnimalView({ closeSpans: 'near' })
+
+const meadowProfile = {
+  sample: (_x: number, _z: number) => ({ open: 0.4, damp: 0.8, poppy: 0.65, cornflower: 0.2, chamomile: 0.1 }),
+  grass: { densityAt: (_x: number, _z: number) => 0.42 },
+}
+const generatedPatches = marginPatches(meadowProfile, [
+  { x: 1, z: 2, species: 'poppy', vigor: 0.9, height: 0.31 },
+])
+generatedPatches[0]?.kind satisfies string | undefined
+// @ts-expect-error root coordinates are required
+marginPatches(meadowProfile, [{ species: 'cornflower' }])
+
+void typedWorld
+void invalidCycle
+
 const animalView = makeAnimalView({ maxDistance: 12, nearSpans: 20 }).update(camera)
 animalView.visible(new Vector3()) satisfies boolean
 const animalGroup = blackbirdModel && makeAnimalGroup(new Group(), blackbirdModel, 4)
@@ -546,7 +767,7 @@ void unknownAnimal
 void insectAsBird
 void invalidAnimalPose
 
-import { animalActivity, habitatRules, selectAnimals, type HabitatSite } from '../src/ecology.js'
+import { animalActivity, habitatRules, selectAnimals, type HabitatRule, type HabitatSite } from '../src/ecology.js'
 import { makeKestrelHunt, makeVoleHunt, type KestrelHuntState } from '../src/hunt.js'
 const summerMeadow = { biome: 'meadow', hour: 14, weather: 'cloud' } as const satisfies HabitatSite
 selectAnimals(summerMeadow) satisfies AnimalSpeciesKey[]

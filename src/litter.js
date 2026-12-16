@@ -22,6 +22,7 @@ function makeEarthworm({ model, ground, phase }) {
     clitellum:matrices.slice(16,19),head:matrices[23]}
   const pose={...makeFrame(),seconds:0,phase,flight:0,bank:0,pitch:0,transforms}
   const groundFrame=makeFrame(),direction=makeFrame(),scale=new Vector3()
+  const hanging=new Vector3()
   const forward=new Vector3(),up=new Vector3(),position=new Vector3(),inverse=new Matrix4()
   // The head follows a continuous trail. A wave travels backwards down the
   // animal, narrowing each section as it extends. No velocity-derived yaw
@@ -30,6 +31,7 @@ function makeEarthworm({ model, ground, phase }) {
     const t=pose.seconds=frame.seconds
     if(!Number.isFinite(t)) throw new TypeError('Expected finite frame seconds')
     const clock=TAU*t/4.44+phase,turn=t*0.036+phase
+    const lifted=frame.suspension??0
     const cs=Math.cos(turn),sn=Math.sin(turn)
     ground.sample(radius*sn,radius*(1-cs),t,groundFrame)
     forward.copy(groundFrame.forward).multiplyScalar(cs).addScaledVector(groundFrame.across,sn)
@@ -47,6 +49,16 @@ function makeEarthworm({ model, ground, phase }) {
       ground.sample(r*Math.sin(a),radius-r*Math.cos(a),t,at)
       widths[i]=(1-0.092*extent)*(0.683+0.317*smooth(0,0.24,u))*(1-0.193*smooth(0.82,1,u))
       at.position.addScaledVector(at.up,-model.foot*widths[i]*(i>=16&&i<=19?1.084:1))
+      if(lifted>0) {
+        // Two hanging halves meet at the bill. Parametrise the catenary
+        // by arc length so bending the worm preserves the ring spacing.
+        const s=(u-.5)*length*.946,k=lifted*10.8/length
+        const across=Math.asinh(k*s)/k,drop=(1-Math.hypot(1,k*s))/k
+        const sway=s*.124*Math.sin(12.76*t+phase+4.4*u)
+        hanging.copy(pose.position).addScaledVector(pose.forward,across)
+          .addScaledVector(pose.up,drop).addScaledVector(pose.across,sway)
+        at.position.lerp(hanging,Math.min(1,lifted*2.7))
+      }
     }
     for(let i=0;i<count;i++){
       const a=joints[i],b=joints[i+1]

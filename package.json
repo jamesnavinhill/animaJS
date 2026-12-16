@@ -1,7 +1,7 @@
 {
   "name": "animajs",
-  "version": "0.3.0",
-  "description": "Animated insects, birds, small mammals and amphibians for Three.js, WebGL 2 and WebGPU.",
+  "version": "0.4.0",
+  "description": "Animated animals and optional wildlife simulation for Three.js, WebGL 2 and WebGPU.",
   "type": "module",
   "license": "MIT",
   "sideEffects": false,
@@ -35,6 +35,18 @@
       "types": "./src/loader.d.ts",
       "import": "./src/loader.js"
     },
+    "./detail": {
+      "types": "./src/detail.d.ts",
+      "import": "./src/detail.js"
+    },
+    "./wildlife-motion": {
+      "types": "./src/wildlife-motion.d.ts",
+      "import": "./src/wildlife-motion.js"
+    },
+    "./wildlife": {
+      "types": "./src/wildlife.d.ts",
+      "import": "./src/wildlife.js"
+    },
     "./ecology": {
       "types": "./src/ecology.d.ts",
       "import": "./src/ecology.js"
@@ -50,6 +62,8 @@
     "assets",
     "docs",
     "example/minimal.js",
+    "example/encounters.js",
+    "tools/builders.json",
     "README.md",
     "THIRD_PARTY.md",
     "LICENSE"
@@ -64,8 +78,10 @@
     "test": "node --test test/*.test.mjs && tsc -p test/tsconfig.json",
     "qa": "node tools/build.mjs && node tools/check.mjs",
     "measure": "node tools/measure.mjs",
+    "measure:wildlife": "node tools/wildlife-bench.mjs",
     "regional": "node tools/regional.mjs",
     "ecology": "node tools/ecology-check.mjs",
+    "wildlife": "node tools/wildlife-check.mjs",
     "batch": "node tools/batch-check.mjs",
     "reel": "node tools/field-reel.mjs",
     "motion": "node tools/motion.mjs",

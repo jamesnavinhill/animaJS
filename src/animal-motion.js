@@ -2,6 +2,12 @@ import { animalSpecies } from './animals.js'
 import { makeFieldInsect } from './field.js'
 import { makeBird } from './birds.js'
 import { makeMammal } from './mammals.js'
+import { makeCarnivore } from './carnivores.js'
+import { makeTwilight } from './twilight.js'
+import { makeFreshwater } from './freshwater.js'
+import { makeGastropod } from './gastropods.js'
+import { makeWoodland } from './woodland.js'
+import { makeReptile } from './reptiles.js'
 import { makeLitter } from './litter.js'
 import { makeFrog } from './frogs.js'
 import { makeSalamander } from './salamanders.js'
@@ -17,6 +23,12 @@ export function makeAnimalMotion(options={}) {
   if(!model?.parts || !Object.hasOwn(animalSpecies,key) || !Number.isFinite(phase)) throw new TypeError('Expected an animal model and a finite phase')
   const {pack,kind}=animalSpecies[key]
   if (kind==='bird') return makeBird(options)
+  if (pack==='twilight') return makeTwilight(options)
+  if (pack==='freshwater') return makeFreshwater(options)
+  if (pack==='gastropods') return makeGastropod(options)
+  if (pack==='carnivores') return makeCarnivore(options)
+  if (pack==='woodlandEdge') return makeWoodland(options)
+  if (pack==='reptiles') return makeReptile(options)
   if (pack==='mammals') return makeMammal(options)
   if (pack==='litter') return makeLitter(options)
   if (animalSpecies[key].motion==='hop') return makeFrog(options)

@@ -62,7 +62,8 @@ export function makeFrog({model,ground,phase=0}={}) {
   return frame=>{
     const t=pose.seconds=frame.seconds
     if(!Number.isFinite(t)) throw new TypeError('Expected finite frame seconds')
-    const clock=t/spec.period+phase/TAU,u=mod(clock,1)
+    const clock=t/spec.period+phase/TAU,u=frame.hopPhase==null?mod(clock,1):
+      start+clamp(frame.hopPhase,-0.79,1.44)*duration
     const travel=clamp((u-start)/duration),air=4*travel*(1-travel)
     // Only the airborne phase advances the ground track.
     const angle=(Math.floor(clock)+travel)*spec.hop/route+phase

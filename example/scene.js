@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { addCloseDetail } from '../src/detail.js'
 import { loadInsectWorld } from '../src/loader.js'
 import {
   makeInsectView, makeInsectGroup, makeBumblebee, makeDragonfly, makeGroundBeetle,
@@ -15,9 +16,9 @@ import { hunting, fieldSite, suitability } from './sites.js'
 export const labels = Object.fromEntries(Object.values(insectSpecies).map(s => [s.key, [s.name, s.latin]]))
 export const core = Object.keys(labels).slice(0, 3)
 export const crepuscular = key => ['caddisfly', 'firefly', 'silk-moth', 'dobsonfly', 'mosquito','edible-dormouse','glow-worm',
-  'tawny-owl','barn-owl','eagle-owl'].includes(key)
+  'tawny-owl','barn-owl','eagle-owl','wood-mouse','common-mosquito','common-pipistrelle','hedgehog'].includes(key)
 const embeddedPacks = null
-function loadPack(pack) {
+export function loadPack(pack) {
   const { near, far } = packFiles(pack)
   const asset = name => embeddedPacks ? embeddedPacks[name] : new URL('../assets/' + name, import.meta.url)
   return loadInsectWorld(asset(near), asset(far))
@@ -32,7 +33,7 @@ const closeLens = new Set(['great-green','katydid','stick-insect','mantis','cric
   'longhorn-beetle','mosquito','crane-fly','lacewing','mantidfly','hercules-beetle','dead-leaf-butterfly'])
 const bg = new T.Color(0x9ca9a2)
 
-async function createRenderer(canvas, backend, bench) {
+export async function createRenderer(canvas, backend, bench) {
   const options = { canvas, antialias: true, alpha: false }
   let renderer
   if (backend === 'gpu') {
@@ -139,6 +140,7 @@ function lightRig(scene) {
 // the camera. Local tangent axes remain stable when following a tight turn.
 function makeCameraRig(camera) {
   const aim = new T.Vector3(), right = new T.Vector3(), base = makeFrame()
+  const face = new T.Vector3(), head = new T.Vector3()
   const up = new T.Vector3(), forward = new T.Vector3(), point = new T.Vector3(), aligned = makeFrame()
   return function frameCamera(settings, plot, poses, models, seconds) {
     const { species, yaw, elevation, zoom, camera: mode } = settings
@@ -196,11 +198,73 @@ function makeCameraRig(camera) {
       el=flock?0.62:flight?0.53:owl?0.105:pose.state==='swim'?0.328:0.153
       if (pose.state==='swim') aim.addScaledVector(pose.up,model.fit*0.056)
       if (macro && !flock && flight) distance*=0.992
-    } else if (model.kind==='mammal'||model.kind==='annelid'||model.kind==='amphibian'||species==='glow-worm') {
+    } else if (model.kind==='mammal'||model.kind==='reptile'||model.kind==='annelid'||model.kind==='amphibian'||species==='glow-worm') {
       forward.copy(pose.forward)
       el=species==='glow-worm'?0.326:species==='earthworm'?0.74:model.motion==='crawl'?0.706:model.motion==='hop'?0.211:0.314
       az=species==='glow-worm'?-0.39:model.motion==='hop'?0.603:0.39
       if (macro) distance*=model.motion==='hop'?0.94:species==='common-shrew'?0.765:0.85
+    }
+    if(macro&&model.motion==='stride'){
+      el=0.135
+      az=settings.activity==='jump'?0.12:0.39
+      if(settings.activity==='jump'){
+        aim.addScaledVector(pose.up,-0.055*pose.rise+0.063*model.anchors.scale)
+        distance*=1.247
+      } else if(['sit','groom'].includes(settings.activity)){
+        aim.addScaledVector(pose.up,0.057*model.anchors.scale)
+        az=0.73
+        distance*=0.896
+      } else if(settings.activity==='sleep'){
+        aim.addScaledVector(pose.up,0.022*model.anchors.scale)
+        az=0.46
+        el=0.32
+        distance*=0.805
+      }
+    }
+    if(macro&&['bound','amble'].includes(model.motion)) {
+      distance*=species==='red-squirrel'?1.26:1.04
+      el=species==='hedgehog'?0.23:0.192
+      az=0.482
+      aim.addScaledVector(pose.up,-0.24*(pose.rise??0))
+    }
+    if(macro&&model.motion==='hawking'){
+      forward.copy(pose.forward)
+      el=0.56;az=0.96
+      distance=model.fit*2.08
+    }
+    if(macro&&model.motion==='swarm'){
+      forward.copy(pose.forward)
+      el=0.286;az=0.52
+      distance*=0.744
+    }
+    if(macro&&model.kind==='fish'){
+      forward.copy(pose.forward)
+      el=0.059;az=0.33
+      distance*=0.817
+    }
+    if(macro&&model.kind==='mollusc'){
+      forward.copy(pose.forward)
+      el=species==='roman-snail'?.184:.237
+      az=species==='roman-snail'?.073:.32
+      distance*=0.771
+    }
+    if(macro&&model.kind==='reptile') {
+      el=model.motion==='scuttle'?0.305:0.744
+      az=model.motion==='scuttle'?0.225:0.291
+    }
+    if(macro&&!hunt&&zoom<.89&&pose.skin&&['stride','scuttle','slither','school'].includes(model.motion)) {
+      // Long animals can have most of their face outside a crop centred
+      // on the torso. Ease the focus onto the animated skull as we zoom.
+      const {headBone,head:anchor,eyes,eyeLeft,eyeRight}=model.anchors
+      if(eyeLeft&&eyeRight)face.fromArray(eyeLeft).lerp(head.fromArray(eyeRight),.5)
+      else if(eyes)face.fromArray(eyes[0]).lerp(head.fromArray(eyes[1]),.5)
+      else face.fromArray(anchor)
+      const id=headBone??(model.motion==='stride'?4:0)
+      face.applyMatrix4(pose.skin[id])
+      offset(head,pose,face.x,face.y,face.z)
+      const tight=1-smooth(.2,.89,zoom)
+      aim.lerp(head,tight)
+      if(model.motion==='slither')el-=.467*tight
     }
     if(hunt&&macro) {
       const t=mod(seconds,16),target=poses['common-vole']
@@ -208,10 +272,12 @@ function makeCameraRig(camera) {
       const contact=smooth(4.43,5.97,t)*(1-smooth(7.05,9.55,t))
       const watch=chase*0.49
       if(target.visible) aim.lerp(target.position,watch)
+      const depart=smooth(6.32,9.82,t)
       aim.addScaledVector(pose.up,0.076*contact+0.106*chase)
-      el=0.25+0.23*chase-0.084*contact
-      az=0.55+0.29*Math.sin(t*0.5)
-      distance=1.52+1.071*chase-0.259*contact+Math.max(0,model.span-0.75)*1.13
+      aim.addScaledVector(pose.forward,.106*depart)
+      el=0.25+0.23*chase-0.084*contact-.095*depart
+      az=0.55+0.29*Math.sin(t*0.5)-1.04*depart
+      distance=1.52+1.071*chase-0.259*contact+Math.max(0,model.span-0.75)*1.13+.37*depart
     }
     if (mode === 'two') {
       distance = 2
@@ -253,7 +319,14 @@ function makeCameraRig(camera) {
       fov = 38
     }
     if (mode !== 'two') distance *= zoom
-    if (portrait) distance *= mode === 'two' ? 1 : Math.max(1.05, (bird?1.05:0.88) / camera.aspect)
+    if (portrait) {
+      const ratio=bird?1.05:model.motion==='stride'?1.186:model.kind==='reptile'?1.17:model.kind==='fish'?1.125:.88
+      distance *= mode === 'two' ? 1 : Math.max(1.05,ratio/camera.aspect)
+      if(macro&&model.motion==='stride'&&zoom>.8) {
+        aim.addScaledVector(pose.forward,-.047*model.span)
+        aim.addScaledVector(pose.up,-.052*model.span)
+      }
+    }
     if (macro && species === 'bumblebee') distance *= 1 + 0.42 * pose.flight
     if (macro && (species === 'ground-beetle' || species === 'whirligig-beetle' ||
       ['walk','trail','scurry','jump','spring','leap','skate','dive','glow','tucked'].includes(model.motion))) forward.copy(pose.forward)
@@ -265,6 +338,7 @@ function makeCameraRig(camera) {
     az += yaw
     const minAngle = !macro || settings.studio ? -1.49 :
       bird&&!flight?0.071:model.kind==='mammal'||model.kind==='amphibian'||model.kind==='annelid'||species==='glow-worm'?0.152:
+      model.kind==='reptile'||model.kind==='mollusc'?0.105:
       model.motion==='forage' || model.motion==='flutter' || species==='bumblebee' ? 0.22 :
       model.motion==='leaf' || model.motion==='sally' ? 0.13 :
       pose.feet || species==='whirligig-beetle' || model.motion==='dive' ? 0.15 : -1.49
@@ -309,7 +383,7 @@ function diagnostics(scene) {
       if (enabled) for (const [key, g] of Object.entries(groups)) {
         if (!g.stats.visible) continue
         const pose = poses[key]
-        for (const foot of pose.feet || []) dot(foot.position, g.model.span * 0.0195, foot.planted ? 0x66ff9e : 0xff974b)
+        for (const foot of pose.feet??pose.paws??[]) dot(foot.position, g.model.span * 0.0195, foot.planted ? 0x66ff9e : 0xff974b)
         if (g.model.anchors.foot0) {
           const body = g.parts.find(p => p.part === 'body' && p.mesh.count)
           const root = new T.Matrix4()
@@ -364,7 +438,8 @@ function diagnostics(scene) {
 // Deliberately host-owned ecological policy. Games may substitute their own
 // seasonal, rain, hour or density constraints without any library edits.
 export function active(key, frame) {
-  if (key==='earthworm'||key==='european-mole') return frame.season!=='winter'
+  if (key==='earthworm'||key==='european-mole'||insectSpecies[key].kind==='mollusc') return frame.season!=='winter'
+  if (insectSpecies[key].kind==='fish') return true
   if (insectSpecies[key].kind==='bird') return crepuscular(key)?frame.hour>=18:frame.hour<22
   if (frame.season === 'winter') return false
   if (key === 'ground-beetle') return true
@@ -390,6 +465,7 @@ export async function makeStudy(canvas, settings) {
   const keys = [], pending = new Map()
   function addGroup(key) {
     keys.push(key)
+    addCloseDetail(models.get(key))
     const group = groups[key] = makeInsectGroup(scene, models.get(key), models.get(key).kind==='bird'?18:1)
     for (const p of group.parts) p.mesh.castShadow = !p.side
   }
@@ -409,6 +485,8 @@ export async function makeStudy(canvas, settings) {
   let plot, motions, wake, birdWake, reflection, frames = 0, info, keyLast, frame
   const wind = new T.Vector3()
 
+  const meadow=()=>hunting(settings)?'hunt':
+    ['carnivores','reptiles','woodlandEdge','gastropods'].includes(insectSpecies[settings.species].pack)?'clearing':false
   function rebuild() {
     wake?.dispose()
     wake = null
@@ -417,7 +495,7 @@ export async function makeStudy(canvas, settings) {
     reflection?.dispose()
     reflection=null
     if (plot) freePlot(plot.root)
-    plot = makePlot({ kind: settings.world, seed: settings.seed, latitude: settings.tilt,meadow:hunting(settings) })
+    plot = makePlot({ kind: settings.world, seed: settings.seed, latitude: settings.tilt,meadow:meadow() })
     scene.add(plot.root)
     localView.planet = plot.planet
     skyView.planet = plot.planet && {center:plot.planet.center,radius:plot.planet.radius*8}
@@ -436,7 +514,7 @@ export async function makeStudy(canvas, settings) {
       'hawk-moth': makeHawkMoth({ model: models.get('hawk-moth'), flower, home: plot.home }),
       'whirligig-beetle': makeWhirligig({ model: models.get('whirligig-beetle'), water: plot.water }),
     }
-    keyLast = [settings.world, settings.seed,hunting(settings)].join('/')
+    keyLast = [settings.world, settings.seed,meadow()].join('/')
   }
   function resize(w, h, dpr = devicePixelRatio) {
     const ratio = Math.min(dpr, 1.75, Math.sqrt(3200000 / Math.max(1, w * h)))
@@ -453,7 +531,7 @@ export async function makeStudy(canvas, settings) {
     if (repeatCamera && (settings.visible || seconds !== info?.seconds)) {
       throw new Error('A baseline repeats the preceding camera and time with insects off')
     }
-    if (keyLast !== [settings.world, settings.seed,hunting(settings)].join('/')) rebuild()
+    if (keyLast !== [settings.world, settings.seed,meadow()].join('/')) rebuild()
     const start = performance.now()
     const { species, camera: mode, studio } = settings
     const macro = mode === 'macro'
@@ -464,6 +542,7 @@ export async function makeStudy(canvas, settings) {
     const entry=insectSpecies[species],bird=entry.kind==='bird'
     const activity=bird?(settings.activity==='rest'?entry.habitat:settings.activity||entry.activity):null
     const hunt=hunting(settings),aviation=bird&&!hunt
+    if(entry.pack==='carnivores') frame.gait=settings.activity||'walk'
     const signature=[species,activity,settings.biome,settings.hour,settings.season,settings.weather,
       settings.moisture,settings.cover,settings.nearWater,settings.artificialLight].join('/')
     if(siteKey!==signature) {
@@ -473,6 +552,8 @@ export async function makeStudy(canvas, settings) {
       siteKey=signature
     }
     view=aviation?skyView:localView
+    view.closeSpans=settings.detail==='standard'||settings.detail==='far'?0:settings.detail==='close'?Infinity:3.65
+    view.nearSpans=settings.detail==='far'?0:settings.detail==='close'?Infinity:aviation?6:19
     if (aviation) {
       birdSite??=aviary(plot,8)
       birdSite.update(entry,activity,seconds,macro)
@@ -493,8 +574,9 @@ export async function makeStudy(canvas, settings) {
     scene.background = studio ? bg : macro ? settings.hour===23?night:(species === 'dragonfly' || species === 'whirligig-beetle' || bird&&['flight','flock','swim','wade'].includes(activity) ||
       ['dive', 'skate', 'drift'].includes(selectedModel.motion) ? blue : green)
       : mode === 'back' || (mode === 'wide' && plot.planet) ? space : sky
-    if(hunt&&!plot.planet&&!studio) scene.background=sky
-    scene.fog = !studio && !plot.planet && (!macro||hunt) ? haze : null
+    if(macro&&!studio&&entry.kind==='fish') scene.background=blue
+    if(hunt&&!plot.planet&&!studio) scene.background=horizonSky
+    scene.fog = !studio && !plot.planet && (!macro||hunt) ? hunt?valley:haze : null
     const motionStart = performance.now()
     const primary = core.includes(species)&&!selectedSite
     if (!hunt&&!motions[species]) motions[species] = makeAnimalMotion({
@@ -515,7 +597,7 @@ export async function makeStudy(canvas, settings) {
     view.update(camera)
     if (aviation) birdSite.cull(view.eye)
     else plot.cullLand(view.eye)
-    const stats = { visible: 0, near: 0, far: 0, calls: 0, triangles: 0, culled: 0 }
+    const stats = { visible: 0, near: 0, close: 0, far: 0, calls: 0, triangles: 0, culled: 0 }
     const focus = poses[shot.subject], placeStart = performance.now()
     for (const key of keys) {
       const group = groups[key]
@@ -580,8 +662,9 @@ export async function makeStudy(canvas, settings) {
     }
     return info
   }
-  const sky = new T.Color(0xb9c9ae), space = new T.Color(0x1e3636)
+  const sky = new T.Color(0xb9c9ae), space = new T.Color(0x1e3636),horizonSky=new T.Color(0x83adc4)
   const haze = new T.Fog(sky, 2.5, 6.5)
+  const valley = new T.Fog(0xa5bb96, 2.7, 8.86)
   function dispose() {
     wake?.dispose()
     birdWake?.dispose()

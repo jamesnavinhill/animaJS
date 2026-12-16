@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, Vector3 } from 'three'
+import { Float32BufferAttribute, Uint16BufferAttribute, Vector3 } from 'three'
 
 function readScenes(gltf) {
   if (!gltf?.scenes?.length) throw new TypeError('Expected gltf.scenes')
@@ -28,6 +28,29 @@ function readScenes(gltf) {
         for (let i = 0; i < colors.count; i++) rgb.setXYZ(i, colors.getX(i), colors.getY(i), colors.getZ(i))
         geo = geo.clone()
         geo.setAttribute('color', rgb)
+      }
+      if (anchors.skin) {
+        const ids=geo.getAttribute('_bones'),weights=geo.getAttribute('_blend')
+        const size=anchors.skin
+        if (!ids || !weights || !Number.isInteger(size) || size<1 || size>256 ||
+            ids.itemSize!==4 || weights.itemSize!==4 || ids.count!==colors.count || weights.count!==colors.count)
+          throw new TypeError('Invalid skin: '+key)
+        if(geo===mesh.geometry) geo=geo.clone()
+        const joints=new Uint16BufferAttribute(new Uint16Array(ids.count*4),4)
+        const blend=new Float32BufferAttribute(new Float32Array(ids.count*4),4)
+        for(let i=0;i<ids.count;i++) {
+          let sum=0
+          for(let j=0;j<4;j++) {
+            const id=ids.getComponent(i,j),w=weights.getComponent(i,j)
+            if(!Number.isInteger(id)||id<0||id>=size||!(w>=0&&w<=1)) throw new TypeError('Invalid skin weight: '+key)
+            joints.array[4*i+j]=id
+            blend.array[4*i+j]=w
+            sum+=w
+          }
+          if(Math.abs(sum-1)>0.001) throw new TypeError('Unnormalized skin: '+key)
+        }
+        geo.deleteAttribute('_bones').deleteAttribute('_blend')
+        geo.setAttribute('skinIndex',joints).setAttribute('skinWeight',blend)
       }
       if (!geo.boundingSphere) geo.computeBoundingSphere()
       const bound = geo.boundingSphere
@@ -64,7 +87,7 @@ export function insectLibrary(gltf, distant = null) {
     for (const [key, model] of models) {
       const low = coarse.get(key)
       if (!low || low.span !== model.span || low.foot !== model.foot || model.parts.length !== low.parts.length ||
-        JSON.stringify(model.joints) !== JSON.stringify(low.joints) || JSON.stringify(model.feet) !== JSON.stringify(low.feet) ||
+        model.anchors.skin !== low.anchors.skin || JSON.stringify(model.joints) !== JSON.stringify(low.joints) || JSON.stringify(model.feet) !== JSON.stringify(low.feet) ||
         model.parts.some(p => !low.parts.some(q => q.part === p.part && p.side === q.side &&
           p.role === q.role && p.row === q.row && p.limb === q.limb && p.paddle === q.paddle && p.copies === q.copies &&
           p.pivot.distanceToSquared(q.pivot) < 1e-14))) {
@@ -81,7 +104,7 @@ export function insectLibrary(gltf, distant = null) {
 export function disposeInsectLibrary(models) {
   const resources = new Set()
   for (const model of models.values()) {
-    for (const lod of [model, model.distant]) {
+    for (const lod of [model, model.distant, model.close]) {
       for (const part of lod?.parts ?? []) {
         resources.add(part.geo)
         resources.add(part.mat)

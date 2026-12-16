@@ -120,7 +120,10 @@ async function controls(browser, url, backend, fps) {
   await shot(page, backend + '-panel')
   await click(page, '#close')
   const layout = []
-  for (const [width, height] of [[320, 568], [390, 844], [568, 320], [667, 375], [768, 1024], [781, 620], [844, 390], [1024, 690], [1440, 900]]) {
+  for (const [width, height] of [
+    [320,568],[390,844],[568,320],[616,940],[667,375],[735,858],[768,1024],
+    [781,620],[844,390],[1024,690],[1171,714],[1280,800],[1440,900],[1471,880],
+  ]) {
     await page.setViewportSize({ width, height })
     await idle(page)
     const size = await page.evaluate(() => {

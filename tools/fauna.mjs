@@ -4,7 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createHash } from 'node:crypto'
 import { readFile,writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import { animalPacks,animalSpecies,animalPackFiles,insectPacks,animalLibrary,disposeAnimalLibrary } from '../src/index.js'
+import {animalPacks,animalSpecies,animalPackFiles} from '../src/animals.js'
+import {insectPacks} from '../src/species.js'
+import {insectLibrary as animalLibrary,disposeInsectLibrary as disposeAnimalLibrary} from '../src/catalog.js'
 
 if (!globalThis.FileReader) globalThis.FileReader=class {
   async readAsArrayBuffer(blob) { this.result=await blob.arrayBuffer(); this.onloadend() }
@@ -15,6 +17,9 @@ const license=await readFile('LICENSE','utf8')
 // joint, retaining the local pivot and per-vertex linear colours.
 const skin=new T.MeshStandardMaterial({name:'plumage',vertexColors:true,side:T.DoubleSide,roughness:0.79})
 const gloss=new T.MeshStandardMaterial({name:'wet cuticle',vertexColors:true,side:T.DoubleSide,roughness:0.39})
+const eye=new T.MeshStandardMaterial({name:'cornea',vertexColors:true,side:T.DoubleSide,roughness:0.19})
+const silk=new T.MeshStandardMaterial({name:'gauze',vertexColors:true,transparent:true,opacity:0.62,
+  side:T.DoubleSide,roughness:0.389,depthWrite:false,forceSinglePass:true})
 const light=new T.MeshStandardMaterial({name:'lantern',vertexColors:true,side:T.DoubleSide,
   roughness:0.67,emissive:0x9bfa23,emissiveIntensity:1.04})
 function merge(joint) {
@@ -62,19 +67,33 @@ function merge(joint) {
 async function makeScene(entry,far) {
   const {key,kind,motion,pack}=entry
   const build=kind==='bird'?(await import('./birds.mjs')).buildBird:
+    pack==='carnivores'?(await import('./carnivores.mjs')).buildCarnivore:
+    pack==='gastropods'?(await import('./gastropods.mjs')).buildGastropod:
+    pack==='twilight'?(await import('./twilight.mjs')).buildTwilight:
+    pack==='freshwater'?(await import('./freshwater.mjs')).buildFreshwater:
+    pack==='woodlandEdge'?(await import('./woodland.mjs')).buildWoodland:
+    pack==='reptiles'?(await import('./reptiles.mjs')).buildReptile:
     pack==='litter'?(await import('./litter.mjs')).buildLitter:
     motion==='hop'?(await import('./frogs.mjs')).buildFrog:
     motion==='crawl'?(await import('./salamanders.mjs')).buildSalamander:
     (await import('./mammals.mjs')).buildMammal
-  const {root,span,fit,foot,focus,anchors={}}=build(key,far)
+  const {root,geometry,span,fit,foot,focus,anchors={}}=build(key,far)
   const scene=new T.Scene()
   scene.name=key
   assert.ok(span>0 && fit>0 && Number.isFinite(foot) && focus.length===3 && focus.every(Number.isFinite),key)
   scene.userData={key,kind,motion,span,fit,foot,focus,anchors,lod:Number(far)}
+  if(geometry) {
+    const mesh=new T.Mesh(geometry,kind==='fish'||kind==='mollusc'?gloss:skin)
+    mesh.name=key+'-body'
+    mesh.userData={part:'body',copies:1}
+    scene.add(mesh)
+    return scene
+  }
   for(const joint of root.children) {
     const {name:part,position:p,userData:{copies=1}}=joint
     assert.ok(part && joint.quaternion.w===1 && joint.scale.equals(new T.Vector3(1,1,1)),key+'/'+part)
-    const mesh=new T.Mesh(merge(joint),part==='lantern'?light:key==='earthworm'||kind==='amphibian'?gloss:skin)
+    const mesh=new T.Mesh(merge(joint),part.startsWith('eye')?eye:part.startsWith('silkwing')?silk:part==='lantern'?light:
+      key==='earthworm'||kind==='amphibian'||kind==='fish'||kind==='mollusc'&&part!=='shell'?gloss:skin)
     mesh.position.copy(p)
     mesh.name=key+'-'+part
     mesh.userData={part,copies}

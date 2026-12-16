@@ -46,7 +46,27 @@ patch('tree-frog','pond river hedgerow meadow','shrubs','frog',4,9)
 patch('marsh-frog',banks,'shore','frog',4,10)
 patch('fire-salamander','woodland river','litter','damp',3,10)
 patch('alpine-salamander','alpine','ground','damp',5,9)
-patch('robin blackbird blue-tit great-tit wren chaffinch',garden,'shrubs')
+patch('wood-mouse','woodland garden hedgerow town farmland meadow','litter','night')
+patch('roman-snail','garden hedgerow woodland meadow','litter','damp',4,10)
+patch('red-slug','garden hedgerow woodland river pond meadow','litter','damp',3,11)
+patch('common-mosquito','pond river garden woodland hedgerow town meadow','air','crepuscular',4,10)
+patch('common-midge',banks+' garden meadow farmland','air','swarm',3,10)
+patch('common-pipistrelle','town garden woodland hedgerow pond river meadow farmland','air','night',4,10)
+patch('roach stickleback',banks,'water','any')
+patch('domestic-cat','town garden hedgerow meadow farmland','ground','any')
+patch('red-fox','woodland hedgerow farmland meadow garden town','ground','any')
+patch('red-squirrel','woodland garden town hedgerow','canopy','day')
+patch('hedgehog','garden hedgerow meadow woodland town','litter','night',4,10)
+patch('brown-hare','farmland meadow hedgerow','grass','any')
+patch('wild-rabbit','garden meadow farmland hedgerow town','grass','any')
+patch('sand-lizard','meadow hedgerow garden farmland','ground','sun',4,9)
+patch('wall-lizard','town hedgerow garden farmland','ground','sun',3,10)
+patch('slow-worm','meadow garden hedgerow woodland','litter','any',4,9)
+patch('grass-snake','pond river meadow hedgerow woodland','shore','day',4,9)
+patch('smooth-snake','meadow hedgerow woodland farmland','ground','sun',4,9)
+patch('adder','meadow hedgerow woodland alpine','ground','sun',4,9)
+patch('blackbird',garden+' meadow','shrubs')
+patch('robin blue-tit great-tit wren chaffinch',garden,'shrubs')
 patch('house-sparrow','town farmland garden hedgerow','buildings')
 patch('goldfinch',bloom+' town','shrubs')
 patch('yellowhammer linnet tree-sparrow pheasant',fields,'grass')
@@ -90,6 +110,7 @@ function readSite(site) {
   if(!(wet>=0&&wet<=1&&cover>=0&&cover<=1&&Number.isFinite(wet+cover)))
     throw new RangeError('Moisture and cover must be between zero and one')
   return {biome,month,nearWater,wet,cover,rain:weather==='rain',bright:weather==='sun',
+    afterRain:!!site.afterRain,twilight:hour>=sunset-1.6||hour<sunrise+1.6,
     night:hour>=sunset||hour<sunrise,dusk:hour>=sunset-1&&hour<sunset+3,
     flowers:site.flowers!==false,lit:!!site.artificialLight}
 }
@@ -110,6 +131,14 @@ function inactive(key,rule,s) {
     case 'night':
       if(!s.night) return 'Active after sunset'
       break
+    case 'crepuscular':
+      if(!s.twilight) return 'Waiting for dusk or dawn'
+      if(s.rain) return 'Sheltering from rain'
+      break
+    case 'swarm':
+      if(!s.nearWater) return 'Needs nearby water'
+      if(s.rain) return 'Sheltering from rain'
+      break
     case 'dusk':
       if(!s.dusk) return 'Active around dusk'
       if(s.rain) return 'Sheltering from rain'
@@ -124,6 +153,7 @@ function inactive(key,rule,s) {
       if(!s.nearWater&&s.bright&&!s.night&&s.cover<0.56) return 'Needs shade or water'
       break
     case 'damp':
+      if(s.afterRain&&s.wet>=0.62) break
       if(!s.rain&&s.wet<0.62) return 'Waiting for damp soil'
       if(!s.rain&&!s.night&&s.bright&&s.cover<0.72) return 'Waiting for shade'
       break

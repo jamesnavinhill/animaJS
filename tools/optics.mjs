@@ -100,30 +100,46 @@ export async function inspectDistance(browser, url, backend) {
   await writeFile(join(output, backend + '-2m.png'), PNG.sync.write(sheet))
   for (const tilt of [-90, 0, 127, 180]) {
     const a = await pose(page, { visible: true, world: 'globe', camera: 'back', species: 'bumblebee', tilt })
+    const camera=()=>page.evaluate(()=>window.study.study.camera.matrixWorld.elements)
+    const view=await camera()
     const on = await page.screenshot()
     const b = await pose(page, { visible: false })
+    assert.deepEqual(await camera(),view)
     const off = await page.screenshot()
     assert.equal(a.visible + a.calls + a.triangles, 0)
     assert.equal(a.totalCalls, b.totalCalls)
     assert.equal(a.totalTriangles, b.totalTriangles)
     if (!on.equals(off)) {
-      // Some hardware resolves an MSAA edge one code value differently
-      // between identical frames. Require an exact repeated pair as well
-      // as sub-pixel rounding bounds on the original raw framebuffer.
-      const pixelsA = pixels(on).data, pixelsB = pixels(off).data
-      let differences = 0, peak = 0
-      for (let i=0; i<pixelsA.length; i++) {
-        const change = Math.abs(pixelsA[i] - pixelsB[i])
-        if (change) differences++
-        peak = Math.max(peak, change)
+      // Some MSAA resolves alternate by one code value on a single edge.
+      // Reverse submission order for the next pair to break any correlation
+      // with the active back buffer. Require an exact on/off match AND
+      // enforce the rounding bound on every capture, including repeats.
+      const pixelsA=pixels(on).data,pixelsB=pixels(off).data
+      function compare(data) {
+        let differences=0,peak=0
+        for(let i=0;i<pixelsA.length;i++) {
+          const change=Math.abs(pixelsA[i]-data[i])
+          if(change)differences++
+          peak=Math.max(peak,change)
+        }
+        assert.ok(peak<=1&&differences<=12,'Backside changed at '+tilt+' ('+differences+' channels, max '+peak+')')
+        return differences
       }
-      assert.ok(peak <= 1 && differences <= 12, 'Backside changed at '+tilt+' ('+differences+' channels, max '+peak+')')
-      await pose(page, { visible: true })
-      const again = pixels(await page.screenshot()).data
-      await pose(page, { visible: false })
-      const control = pixels(await page.screenshot()).data
-      assert.ok(pixelsA.equals(control) || pixelsB.equals(again) || again.equals(control), 'Backside mismatch at ' + tilt)
-      console.log(backend, 'far side', tilt, 'initial channels differing by one', differences, 'repeat matched exactly')
+      const differences=compare(pixelsB)
+      let exact=differences===0
+      for(const visible of [false,true,true,false]) {
+        if(exact) break
+        const info=await pose(page,{visible})
+        assert.deepEqual(await camera(),view)
+        assert.equal(info.visible+info.calls+info.triangles,0)
+        assert.equal(info.totalCalls,a.totalCalls)
+        assert.equal(info.totalTriangles,a.totalTriangles)
+        const data=pixels(await page.screenshot()).data
+        compare(data)
+        exact=data.equals(visible?pixelsB:pixelsA)
+      }
+      assert.ok(exact,'Backside mismatch at '+tilt)
+      console.log(backend,'far side',tilt,'initial channels differing by one',differences,'repeat matched exactly')
     }
   }
   await page.close()

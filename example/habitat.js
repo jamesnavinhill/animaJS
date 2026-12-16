@@ -1,6 +1,7 @@
 import {
   CanvasTexture, Color, DoubleSide, FrontSide, Group, RepeatWrapping,
   SRGBColorSpace, Vector3, Float32BufferAttribute, Quaternion,
+  Mesh, MeshBasicMaterial, CylinderGeometry, BackSide,
 } from 'three'
 import { makeSurface, makeFrame } from '../src/index.js'
 import { TAU, smooth, offset } from '../src/frame.js'
@@ -77,6 +78,79 @@ function soilTexture(random) {
   return tex
 }
 
+// At the edge of the small study plot let the soil dissolve into the
+// distant, deliberately unfocused canopy instead of exposing a hard rim.
+export function fadeEdge(mesh,r,underwater=false) {
+  const {color,position}=mesh.geometry.attributes
+  const attr=new Float32BufferAttribute(new Float32Array(color.count*4),4)
+  for(let i=0;i<color.count;i++) {
+    const x=position.getX(i),z=position.getZ(i)
+    const reach=Math.hypot(x,z)
+    const opacity=1-smooth(Math.max(0.73,1.08*r),Math.max(1.33,1.91*r),reach)
+    attr.setXYZW(i,color.getX(i),color.getY(i),color.getZ(i),opacity)
+  }
+  mesh.geometry.setAttribute('color',attr)
+  mesh.material.transparent=true
+  mesh.material.forceSinglePass=true
+  mesh.material.alphaTest=0.005
+  mesh.renderOrder=underwater?-8:-10
+}
+
+// A single distant tree line gives the follow camera a fixed heading
+// reference through a bank. Only the flat hunting study needs this draw.
+function skyline(seed) {
+  const rand=randomSeed(seed+1391),canvas=document.createElement('canvas')
+  const w=canvas.width=3072,h=canvas.height=512
+  const ctx=canvas.getContext('2d')
+  const sky=ctx.createLinearGradient(0,0,0,h*.56)
+  sky.addColorStop(0,'#83adc4')
+  sky.addColorStop(.63,'#e3e3ce')
+  sky.addColorStop(.78,'#f8eaca')
+  sky.addColorStop(1,'#b9c9ae')
+  ctx.fillStyle=sky
+  ctx.fillRect(0,0,w,h)
+  const stops=['#bbc5b9','#a4b7a5','#889f8c','#778f71','#849a6b']
+  for(let i=0;i<stops.length;i++) {
+    ctx.fillStyle=stops[i]
+    const height=x=>{
+      const t=TAU*x/w
+      return 204+i*14+12*Math.sin(5*t+i*1.7)+7*Math.cos(9*t-2.2*i)+4*Math.cos(17*t+3.1*i)
+    }
+    ctx.beginPath()
+    ctx.moveTo(0,h)
+    for(let x=0;x<=w;x+=3) ctx.lineTo(x,height(x))
+    ctx.lineTo(w,h)
+    ctx.fill()
+    for(let k=0;k<660;k++) {
+      const x=rand()*w,y=height(x)
+      const size=(2+i*3.1)*(0.18+0.93*rand()**3)*(0.91+0.53*Math.cos(83*TAU*x/w))
+      const poplar=rand()<.096
+      for (let b=0;b<10;b++) {
+        const r=(.21+.36*rand())*size
+        const cx=x+(rand()-.5)*size*(poplar?.35:1.55)
+        const cy=y-size*(rand()-.094)*(poplar?2.16:.91)
+        for(const offset of Math.min(cx,w-cx)<size?[0,cx<w/2?w:-w]:[0]) {
+          ctx.beginPath()
+          ctx.ellipse(cx+offset,cy,r*(poplar?.66:1),r*(poplar?1.89:1.06),0,0,TAU)
+          ctx.fill()
+        }
+      }
+    }
+  }
+  const mist=ctx.createLinearGradient(0,199,0,283)
+  mist.addColorStop(0,'#b9c9ae00')
+  mist.addColorStop(1,'#a5bb96')
+  ctx.fillStyle=mist
+  ctx.fillRect(0,0,w,h)
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace
+  map.wrapS=RepeatWrapping
+  const backdrop=new Mesh(new CylinderGeometry(23,23,TAU*23*h/w,72,1,true),
+    new MeshBasicMaterial({map,side:BackSide,fog:false,toneMapped:false}))
+  backdrop.name='Distant woodland'
+  return backdrop
+}
+
 // Non-uniform sampling keeps the foot track dense without tessellating the
 // entire 3 m test plot at submillimetre resolution.
 function earth(ground, random) {
@@ -129,18 +203,19 @@ function waveHeight(x, z, t) {
   return h
 }
 
-function shallows(base, random) {
+export function shallows(base, random, field) {
   const w = new SurfaceWriter(), shade = new Color(), site = makeFrame()
   const uv = [], axes = [], basis = waves.flatMap(() => [
     { p: [], n: [], fn: Math.sin }, { p: [], n: [], fn: Math.cos },
   ])
-  const extent = base.center ? 2.25 : 11
+  const extent = base.center ? 2.25 : field ? 2.32 : 11
+  const span = field ? Math.max(.69,field.spread) : 1
   const waterLatitude = -Math.atan2(0.507,base.radius)
   // Spend the same vertex budget on a tighter grid around the skaters.
   const sample = u => u * 0.49 + u ** 3 * 0.73 + u ** 13 * (extent - 1.22)
   const across = new Vector3()
-  w.grid(base.center ? 232 : 178, base.center ? 188 : 126, (s, t) => {
-    let x = sample(2 * s - 1), z = sample(2 * t - 1) - 0.50
+  w.grid(base.center ? 232 : field?128:178, base.center ? 188 : field?98:126, (s, t) => {
+    let x = sample(2 * s - 1), z = sample(2 * t - 1) - (field?.underwater?0:0.50)
     let front = true
     if (base.center) {
       // The same mesh wraps around the entire planet. Concentrate meridians
@@ -158,7 +233,7 @@ function shallows(base, random) {
       front = y > 0.26
       x = base.radius * f / Math.max(0.26, y)
       z = base.radius * b / Math.max(0.26, y)
-    } else base.sample(x, z, 0, site)
+    } else base.sample(x*span, z*span, 0, site)
     const p = site.position, normal = site.up
     const mix = 0.19 + 0.12 * Math.sin(z * 4.1 + 1.6 * Math.sin(3 * x)) + 0.07 * Math.cos(8 * x + 6 * z)
     shade.copy(deep).lerp(pale, mix + 0.26 * smooth(-0.49, -0.18, z))
@@ -172,7 +247,7 @@ function shallows(base, random) {
       const q = phase(x, z), dx = (phase(x + 0.0001, z) - q) * 10000, dz = (phase(x, z + 0.0001) - q) * 10000
       for (let j = 0; j < 2; j++) {
         const band = basis[2 * i + j]
-        const h = a * fade * band.fn(q), d = a * fade * band.fn(q + Math.PI / 2)
+        const h = a * fade * band.fn(q)*span, d = a * fade * band.fn(q + Math.PI / 2)
         const f = site.forward, b = site.across
         band.p.push(normal.x * h, normal.y * h, normal.z * h)
         band.n.push(-d * (dx * f.x + dz * b.x), -d * (dx * f.y + dz * b.y), -d * (dx * f.z + dz * b.z))
@@ -211,24 +286,30 @@ function shallows(base, random) {
 }
 
 function grass(ground, random, meadow=false) {
+  const clearing=meadow==='clearing'&&!ground.center
   const w = new SurfaceWriter(), p = new Vector3(), site = makeFrame()
   const tint = new Color(), shade = new Color()
   for (let k = 0; k < (meadow?3400:2600); k++) {
-    const spread=meadow&&k>1279
-    const x = (random() - 0.5) * (ground.center ? 2.1 : spread?5.86:2.94)
-    const z = meadow?(random()-0.704)*(spread?5.4:1.75):-0.232+(ground.center?1.18:1.58)*random()
+    const spread=meadow&&k>(clearing?813:1279)
+    const x = (random() - 0.5) * (ground.center ? 2.1 : clearing&&spread?7:spread?5.86:2.94)
+    const z = clearing?(random()-.5)*(spread?7:2.75):
+      meadow?(random()-0.704)*(spread?5.4:1.75):-0.232+(ground.center?1.18:1.58)*random()
+    const radius=clearing?Math.hypot(x,z):0
+    if(clearing&&(radius<.52||radius>3.64))continue
     if (ground.center && Math.hypot(x, z - 0.15) > 0.97) continue
     if (Math.hypot(x, z) < 0.122 || Math.hypot(x - 0.221, z + 0.112) < 0.095) continue
     if(meadow&&Math.abs(z+0.026)<0.082&&Math.abs(x)<0.266) continue
     const reed = !meadow && z < -0.169
     if (reed && x > -0.46 && x < 0.67) continue
     ground.sample(x, z, 0, site)
-    const h = (reed ? 0.115 : 0.015) + random() ** 1.55 * (reed ? 0.33 : spread&&z< -0.51?0.31:0.089)
+    const grove=smooth(1.02,2.77,radius)*(.77+.21*Math.cos(x*6+z*2.35))
+    const h = (reed ? 0.115 : 0.015) + random() ** 1.55 *
+      (clearing?.049+.52*grove:reed?.33:spread&&z< -.51?.31:.089)
     tint.copy(green).lerp(lime, random() ** 2)
     for (let j = 0; j < (reed ? 9 : 6); j++) {
       const a = random() * TAU, c = Math.cos(a), s = Math.sin(a)
       const length = h * (0.59 + random() * 0.65), bend = 0.16 + random() * (reed ? 0.45 : 0.92)
-      const width = (reed ? 0.0084 : 0.0025) * (0.7 + 0.8 * random())
+      const width = (reed ? 0.0084 : 0.0025+.012*grove) * (0.7 + 0.8 * random())
       const bx = (random() - 0.5) * 0.022, bz = (random() - 0.5) * 0.022
       w.grid(1, 4, (u, t) => {
         const side = (u - 0.5) * width * (1.13 - 1.09 * t ** 2)
@@ -244,17 +325,17 @@ function grass(ground, random, meadow=false) {
 
 // A single static draw around the walking track. The low central clearing
 // keeps the lens clear as a frog jumps or the observer orbits a small animal.
-function fieldMargin(ground,random) {
+function fieldMargin(ground,random,snakes=false) {
   const w=new SurfaceWriter(),site=makeFrame(),leafSite=makeFrame(),p=new Vector3()
   const tint=new Color(),shade=new Color(),base=new Color(0x263e19)
   const greens=[0x86a234,0x617d22,0x507025,0x425c17,0x92a42e,0x98a34e]
   const dry=[0xb88642,0x935529,0x6a4523,0xba9b52,0xac6630]
   for(let i=0;i<678;i++){
-    const a=TAU*random(), r=0.132+0.717*random()**1.26
+    const a=TAU*random(), r=snakes?.652+.67*random()**1.25:.132+.717*random()**1.26
     const x=r*Math.cos(a),z=r*Math.sin(a)
     const track=Math.abs(Math.hypot(x,z-0.166)-0.165)
     const litter=i%6===0, rosette=i%3===0
-    const height=0.008+0.108*random()**1.34
+    const height=(snakes?1.54:1)*(0.008+0.108*random()**1.34)
     const near=1-smooth(0.055,0.154,track)
     if(near>(litter?0.46:0.72)) continue
     const h=litter?0.008:height*(1-0.92*near)*smooth(0.119,0.299,r)
@@ -352,9 +433,10 @@ export function makePlot({ kind = 'plane', seed = 1982, latitude = -38, meadow=f
   const mean = makeSurface({ origin, up, radius })
   const air = shift(mean, 0.05, -0.507), water = shift(pond, 0.05, -0.507)
   const lake = shallows(mean, random), soil = earth(ground, random)
+  if(meadow==='clearing'&&!curved)fadeEdge(soil,2.19)
   root.add(lake)
   const grasses = grass(ground, random,meadow)
-  let margin
+  let margin,outer,horizon
   context.add(grasses)
   bank.add(soil, grains(ground, random))
   const flower = makeFlower(ground.sample(0.221, -0.112, 0), seed)
@@ -417,16 +499,27 @@ export function makePlot({ kind = 'plane', seed = 1982, latitude = -38, meadow=f
     reed: { ...reed, socket: blade, surface: curved ? rotateChart(reed.surface, rotation) : reed.surface },
     focus(key, macro, model) {
       const mode = model?.motion
-      const field=mode==='hunt'||['hop','crawl','dig','creep','glimmer','burrow'].includes(mode)
-      const verge=field&&macro&&mode!=='hunt'
-      if(verge&&!margin){
+      if(mode==='hunt'&&!curved&&!horizon) {
+        horizon=skyline(seed)
+        root.add(horizon)
+      }
+      if(horizon) horizon.visible=mode==='hunt'
+      const field=mode==='hunt'||['scuttle','slither','stride','bound','amble','glide','hop','crawl','dig','creep','glimmer','burrow'].includes(mode)
+      const verge=field&&macro&&mode!=='hunt'&&mode!=='stride'
+      if(verge&&mode==='slither'&&!outer) {
+        outer=fieldMargin(ground,randomSeed(seed+473),true)
+        bank.add(outer)
+      }
+      if(verge&&mode!=='slither'&&!margin){
         margin=fieldMargin(ground,randomSeed(seed+473))
         bank.add(margin)
       }
-      if(margin) margin.visible=verge
-      context.visible = !macro||mode==='hunt'
+      if(margin) margin.visible=verge&&mode!=='slither'
+      if(outer) outer.visible=verge&&mode==='slither'
+      context.visible = !macro||mode==='hunt'||mode==='stride'||mode==='bound'||mode==='amble'
       for (const other of others) other.root.visible=!macro
       lake.visible = !macro || key === 'dragonfly' || key === 'whirligig-beetle' || ['skate','dive'].includes(mode)
+      if(mode==='school'&&macro) lake.visible=false
       const splitEyes = key === 'whirligig-beetle' || mode === 'dive'
       if (lake.material.transparent !== splitEyes) {
         lake.material.transparent = splitEyes

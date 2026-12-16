@@ -6,10 +6,11 @@
 </p>
 
 <p align="center">
-  <a href="https://maxliebscher.github.io/animaJS/?species=common-blue&amp;t=3.62&amp;zoom=0.86"><img src="docs/media/wildlife-loop.gif" width="100%" alt="A common blue opening its wings, a robin on a branch, a swimming swan, a leaping frog, a vole and a hunting kestrel, a red kite in flight, a dormouse and a glow-worm at night"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?living=cat"><img src="docs/media/living-habitats.webp" width="100%" alt="A cat jumps, a fox pounces, a squirrel stops, a sand lizard moves through grass, a blackbird catches a worm, roach swim in a school and a kestrel lifts off with a vole"></a>
 </p>
 
 <p align="center">
+  <a href="#living-habitats">Living habitats</a> ·
   <a href="https://maxliebscher.github.io/animaJS/?catalog&amp;pause">Animal library</a> ·
   <a href="#field-studies">Field studies</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -18,15 +19,54 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
-A bumblebee lands on a flower that bends in the wind. A kestrel tracks a vole through the grass. After dark, a tiny green light appears at the edge of the meadow.
+Rain brings earthworms to the surface. A blackbird spots one from a branch. Step into the garden too soon and the bird takes off, leaving the worm time to disappear.
 
-animaJS brings these encounters into your Three.js scene. Supply the terrain, perches, weather and time. Each animal returns a pose you can draw, pause or replay. The same motions work on flat ground, moving surfaces and a spherical world.
+animaJS brings wildlife to Three.js scenes. Place a single animal on your terrain, or give a population food, cover and somewhere to sleep. The same rigs work on flat ground, moving surfaces and spherical worlds.
+
+## Living habitats
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?living=rain&amp;t=1.45"><img src="docs/media/after-rain.webp" width="49%" alt="A blackbird looking for earthworms in a wet garden"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?living=frog&amp;t=1.5"><img src="docs/media/at-the-pond.webp" width="49%" alt="A common frog watching a fly at the water’s edge"></a>
+</p>
+
+In [After the rain](https://maxliebscher.github.io/animaJS/?living=rain), press **A** to approach, then step back. At [the pond](https://maxliebscher.github.io/animaJS/?living=frog), slow down the action to see the frog land before its tongue reaches for the fly. Open the animal count to see what each animal has noticed.
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?living=cat&amp;t=1.65"><img src="docs/media/vole-pounce.webp" width="49%" alt="A domestic cat stalking a common vole in the grass"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?living=fox&amp;t=2.5"><img src="docs/media/through-the-grass.webp" width="49%" alt="A red fox hunting along a hedgerow"></a>
+</p>
+
+Watch the [cat](https://maxliebscher.github.io/animaJS/?living=cat) lower its shoulders and creep closer. Raise the grass to give the vole a chance to escape. Compare the [fox’s leap](https://maxliebscher.github.io/animaJS/?living=fox) with the [kestrel’s dive](https://maxliebscher.github.io/animaJS/?living=kestrel). Press **R** to replay the same starting conditions.
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?living=night&amp;t=2.0"><img src="docs/media/under-the-hedge.webp" width="49%" alt="A hedgehog foraging in the dark"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?living=stream&amp;t=1.89"><img src="docs/media/school.webp" width="49%" alt="Roach swimming in a school below the surface"></a>
+</p>
+
+Switch the lights on [under the hedge](https://maxliebscher.github.io/animaJS/?living=night), or move an observer through a [school of fish](https://maxliebscher.github.io/animaJS/?living=stream). Explore [all twelve encounters](docs/WILDLIFE.md#try-the-encounters) and [connect your own game world](docs/WILDLIFE.md#simulate-a-tile). The simulation runs independently of Three.js and updates distant animals less often.
 
 ## Animal library
 
-**151 models · 21 packs · 2 levels of detail · 98 Central European habitat presets**
+**171 models · 27 packs · 118 Central European habitat presets**
 
-Browse [85 insects and an earthworm](https://maxliebscher.github.io/animaJS/?catalog=invertebrates&pause), [56 birds](https://maxliebscher.github.io/animaJS/?catalog=birds&pause), [five amphibians](https://maxliebscher.github.io/animaJS/?catalog=amphibians&pause) and [four small mammals](https://maxliebscher.github.io/animaJS/?catalog=mammals&pause). Open any picture below to try its scene. Drag to orbit, scroll to zoom and press **Space** to pause.
+Browse [87 insects, an earthworm and two molluscs](https://maxliebscher.github.io/animaJS/?catalog=invertebrates&pause), [56 birds](https://maxliebscher.github.io/animaJS/?catalog=birds&pause), [12 mammals](https://maxliebscher.github.io/animaJS/?catalog=all-mammals&pause), [six reptiles](https://maxliebscher.github.io/animaJS/?catalog=reptiles&pause), [five amphibians](https://maxliebscher.github.io/animaJS/?catalog=amphibians&pause) and [two fish](https://maxliebscher.github.io/animaJS/?catalog=freshwater&pause). Open any picture to try its scene. Drag to orbit, scroll to zoom and press **Space** to pause.
+
+### A closer look
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?species=domestic-cat&amp;activity=stalk&amp;t=1.22&amp;yaw=0.42&amp;elevation=0.004&amp;zoom=0.37"><img src="docs/media/domestic-cat.webp" width="49%" alt="The eyes, whiskers and tabby markings of a stalking cat"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=red-fox&amp;activity=trot&amp;t=1.29&amp;yaw=0.17&amp;elevation=-0.017&amp;zoom=0.966"><img src="docs/media/red-fox.webp" width="49%" alt="A red fox trotting with its tail out behind it"></a>
+</p>
+
+Try a [slow walk](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=walk), a [jump](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=jump) or a [grooming break](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=groom). The cat and fox each have nine actions. Cycle through the detail settings to compare their coats and silhouettes.
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?species=sand-lizard&amp;t=0.315&amp;yaw=0.295&amp;elevation=0.052&amp;zoom=0.295"><img src="docs/media/sand-lizard.webp" width="49%" alt="The patterned green flank of a male sand lizard"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=grass-snake&amp;t=0.315&amp;yaw=0.295&amp;elevation=0.051&amp;zoom=0.191"><img src="docs/media/grass-snake.webp" width="49%" alt="A grass snake showing its pale collar"></a>
+</p>
+
+Follow a wave of movement from head to tail. Compare the [sand lizard](https://maxliebscher.github.io/animaJS/?species=sand-lizard) with a [slow worm](https://maxliebscher.github.io/animaJS/?species=slow-worm), a legless lizard, and look for the collar behind the head of the [grass snake](https://maxliebscher.github.io/animaJS/?species=grass-snake).
 
 ### On the wing
 
@@ -49,7 +89,7 @@ Compare the [mute swan on water](https://maxliebscher.github.io/animaJS/?species
   <a href="https://maxliebscher.github.io/animaJS/?species=barn-owl&amp;hour=19&amp;t=1.45&amp;yaw=0.132&amp;elevation=0.026&amp;zoom=0.87"><img src="docs/media/barn-owl.webp" width="49%" alt="Barn owl looking across its perch at dusk"></a>
 </p>
 
-Follow [18 starlings](https://maxliebscher.github.io/animaJS/?species=starling&activity=flock) across the frame or visit a [barn owl at dusk](https://maxliebscher.github.io/animaJS/?species=barn-owl&hour=19). All 56 birds have a flight pose and a second activity on a perch, on the ground or in water.
+Follow [18 starlings](https://maxliebscher.github.io/animaJS/?species=starling&activity=flock) across the frame or visit a [barn owl at dusk](https://maxliebscher.github.io/animaJS/?species=barn-owl&hour=19). All 56 birds have a flight pose and a second activity on a perch, on the ground or in water. See the [original field reel](docs/media/wildlife-loop.gif) for more examples.
 
 ## Field studies
 
@@ -57,10 +97,10 @@ Follow [18 starlings](https://maxliebscher.github.io/animaJS/?species=starling&a
 
 <p align="center">
   <a href="https://maxliebscher.github.io/animaJS/?species=common-vole&amp;t=3.97&amp;yaw=0.335&amp;elevation=-0.08&amp;zoom=0.82"><img src="docs/media/common-vole.webp" width="49%" alt="A common vole running along a path in the grass"></a>
-  <a href="https://maxliebscher.github.io/animaJS/?species=kestrel&amp;activity=hunt&amp;biome=meadow&amp;cover=0.25&amp;t=6.54&amp;yaw=0.12&amp;elevation=0.02&amp;zoom=0.91"><img src="docs/media/kestrel.webp" width="49%" alt="A kestrel taking off with the same vole in its feet"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=kestrel&amp;activity=hunt&amp;biome=meadow&amp;cover=0.25&amp;t=7.05&amp;yaw=0.047&amp;elevation=0.021&amp;zoom=0.862"><img src="docs/media/kestrel.webp" width="49%" alt="A kestrel taking off with the same vole in its feet"></a>
 </p>
 
-Run the same approach over [short grass](https://maxliebscher.github.io/animaJS/?species=kestrel&activity=hunt&biome=meadow&cover=0.25&t=3.7) and [dense cover](https://maxliebscher.github.io/animaJS/?species=kestrel&activity=hunt&biome=meadow&cover=0.88&t=3.7). The kestrel commits to its dive before the vole makes its last turn. At six seconds, the distance between the feet and the vole decides the outcome. A [buzzard](https://maxliebscher.github.io/animaJS/?species=buzzard&activity=hunt&biome=meadow&t=3.1) glides in. A [barn owl](https://maxliebscher.github.io/animaJS/?species=barn-owl&activity=hunt&biome=meadow&hour=19&t=3.1) approaches in the evening.
+Run the same approach over [short grass](https://maxliebscher.github.io/animaJS/?species=kestrel&activity=hunt&biome=meadow&cover=0.25&t=3.7) and [dense cover](https://maxliebscher.github.io/animaJS/?species=kestrel&activity=hunt&biome=meadow&cover=0.88&t=3.7). The kestrel commits to its dive before the vole makes its last turn. At six seconds, the distance between the feet and the vole decides the outcome. On a catch, watch the feet draw up under the breast as the bird gains speed and banks away. A [buzzard](https://maxliebscher.github.io/animaJS/?species=buzzard&activity=hunt&biome=meadow&t=3.1) glides in. A [barn owl](https://maxliebscher.github.io/animaJS/?species=barn-owl&activity=hunt&biome=meadow&hour=19&t=3.1) approaches in the evening.
 
 ### After rain
 
@@ -78,6 +118,13 @@ Step through the [tree frog’s jump](https://maxliebscher.github.io/animaJS/?sp
 
 Watch the mole turn its broad forefeet outward as it digs. The earthworm moves by stretching and contracting 24 linked sections. Set the [garden soil](https://maxliebscher.github.io/animaJS/?species=earthworm&biome=garden&moisture=0.8&weather=cloud&panel) to **Dry**, then change the weather to **Rain**.
 
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?species=roman-snail&amp;t=1.27&amp;yaw=-0.262&amp;elevation=0.093&amp;zoom=0.88"><img src="docs/media/roman-snail.webp" width="49%" alt="A Roman snail with the last whorl of its shell curling over the mantle"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=red-slug&amp;t=0.46&amp;yaw=-0.16&amp;elevation=0.104&amp;zoom=0.863"><img src="docs/media/red-slug.webp" width="49%" alt="A red slug with an open breathing pore on its right side"></a>
+</p>
+
+Look for the breathing pore beneath the pale rim of the [Roman snail’s shell](https://maxliebscher.github.io/animaJS/?species=roman-snail). On the [red slug](https://maxliebscher.github.io/animaJS/?species=red-slug), the opening is easy to see on the right side of the mantle.
+
 ### After dark
 
 <p align="center">
@@ -87,7 +134,7 @@ Watch the mole turn its broad forefeet outward as it digs. The earthworm moves b
 
 The [edible dormouse](https://maxliebscher.github.io/animaJS/?species=edible-dormouse&hour=19) balances its bushy tail as it moves. A [female glow-worm](https://maxliebscher.github.io/animaJS/?species=glow-worm&hour=23&biome=meadow&panel) raises its luminous abdomen. Try switching on **Artificial light** or advancing to morning.
 
-The optional [ecology module](docs/API.md#choose-a-site) filters the [regional selection](docs/REGIONS.md) before loading a model. Its nine biomes use the season, hour, moisture, weather, cover, water, flowers and artificial light. Your world chooses the exact location and population.
+The optional [ecology module](docs/API.md#choose-a-site) filters the [regional selection](docs/REGIONS.md) before loading a model. Its nine biomes use the season, hour, moisture, weather, cover, water, flowers and artificial light. Use its results to place animals yourself or pass your site to the [population simulator](docs/WILDLIFE.md).
 
 ### Small contacts
 
@@ -159,6 +206,8 @@ See the [complete minimal scene](example/minimal.js) for lights, camera, timing,
 
 Load one pack at a time. For a distant flock, [use just the small GLB](docs/API.md#load-just-the-distant-models). The eight farmland birds share a 375 KB distant file. In the [batching test](docs/VALIDATION.md#distant-draws), enabling `batchFar` reduced 18 flying starlings from eight draws to one. The host can skip whole patches before sampling poses.
 
+For brief close encounters, opt into [extra fur and feathers](docs/API.md#optional-close-detail) on birds and mammals. One cat takes one draw at all three levels, with 1,810 triangles at distance, 33,940 at standard detail and 45,480 up close. See [measurements for a mixed population](docs/VALIDATION.md#living-habitats) before choosing your own budget.
+
 ## Run the lab locally
 
 Use Node.js 24 and npm.
@@ -170,7 +219,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by the server. Select **WebGL2** in **Environment** to switch to native WebGPU. The viewer caps playback at 60 fps, supports [30 fps](https://maxliebscher.github.io/animaJS/?fps=30) and stops rendering while paused and idle.
+Open the URL printed by the server. Use **Environment** to switch between WebGL 2 and native WebGPU. The specimen viewer defaults to 60 fps and living habitats to [30 fps](https://maxliebscher.github.io/animaJS/?living=rain&fps=30). Both stop rendering while paused and idle.
 
 | Command | Result |
 | --- | --- |
@@ -181,11 +230,14 @@ Open the URL printed by the server. Select **WebGL2** in **Environment** to swit
 | `npm run qa` | Tests the offline build, camera, controls, layouts, transparency and 64 specimen views. |
 | `npm run collection` | Compares every model against a hidden control on a plane and a globe with both renderers. |
 | `npm run regional` · `npm run ecology` | Tests detailed contacts and the weather, habitat and hunting controls. |
+| `npm run wildlife` | Tests all twelve encounters on both renderers and a selection offline after `npm run build`. |
+| `npm run measure:wildlife` | Measures simulation, pose updates and drawing for a tile with 256 animals. |
 | `npm run measure` · `npm run motion` · `npm run batch` | Measures scene cost, motion at two metres and distant batching. |
 | `npm run gallery` · `npm run reel` | Renders the thumbnail atlas and a 1080p60 wildlife film. |
+| `npm run reel -- --habitats` | Renders the 1080p60 living habitats film using the same rigs and simulation as the lab. |
 
 Browser checks use Chrome with hardware WebGPU support. Contact sheets and film exports use FFmpeg. The film check also uses ffprobe. See [measurements and test conditions](docs/VALIDATION.md).
 
 ## Credits
 
-[MIT license](LICENSE) · © 2026 maxliebscher. animaJS includes 88 original models and 63 adaptations of [Insect World](https://github.com/xr843/insect-world/tree/f140a541239c16ac70fe774d077d4d1d8083a9dd) geometry by xr843, © 2026, [MIT](assets/credits/InsectWorld.txt). The lab uses [Three.js](assets/credits/Three.txt). Retain the accompanying [notices](THIRD_PARTY.md) when sharing the library or individual models.
+[MIT license](LICENSE) · © 2026 maxliebscher. animaJS includes 108 original models and 63 adaptations of [Insect World](https://github.com/xr843/insect-world/tree/f140a541239c16ac70fe774d077d4d1d8083a9dd) geometry by xr843, © 2026, [MIT](assets/credits/InsectWorld.txt). The lab uses [Three.js](assets/credits/Three.txt). Retain the accompanying [notices](THIRD_PARTY.md) when sharing the library or individual models.

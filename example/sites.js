@@ -17,7 +17,7 @@ export function preferredSite(key,field=false) {
   const rule=habitatRules[key]
   let hour=14, weather='sun', season='summer'
   if(rule?.cycle==='night'||rule?.cycle==='glow') hour=23
-  if(rule?.cycle==='dusk') hour=19
+  if(rule?.cycle==='dusk'||rule?.cycle==='crepuscular') hour=19
   if(rule?.cycle==='damp'||rule?.cycle==='frog') weather='rain'
   if(rule?.end<7) season='spring'
   return {biome:field&&rule?rule.biomes[0]:'',hour,weather,season,

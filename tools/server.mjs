@@ -40,6 +40,6 @@ export async function serve(port = 0) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { url } = await serve(Number(process.argv[2] || 4869))
+  const { url } = await serve(Number(process.argv[2] || 4870))
   console.log(url)
 }

@@ -33,13 +33,13 @@
       "source": "animaJS",
       "near": {
         "file": "animals-mammals.glb",
-        "bytes": 5106832,
-        "sha256": "8b9a3a0d48286cef2fc9eb88f6646e55d81d4e2b8c2876feaf0c63cd0724d5f1"
+        "bytes": 6294368,
+        "sha256": "734f48a239933f8ccd0df08e3a76176d027a01174d767eac0749b921a2b99ce4"
       },
       "far": {
         "file": "animals-mammals-far.glb",
-        "bytes": 184116,
-        "sha256": "ccdbf70041d8957858d17f771b1e3c4215d20085232090c0643f48c94a640a51"
+        "bytes": 229816,
+        "sha256": "de161dc5913e13207dab1a95a69fab307aee6413e9ac769066a2896b627a4148"
       },
       "entries": [
         {
@@ -66,6 +66,13 @@
         {
           "key": "common-shrew",
           "span": 0.125,
+          "near": 24893,
+          "far": 1386,
+          "parts": 7
+        },
+        {
+          "key": "wood-mouse",
+          "span": 0.191,
           "near": 24893,
           "far": 1386,
           "parts": 7
@@ -616,6 +623,229 @@
           "near": 32164,
           "far": 1418,
           "parts": 10
+        }
+      ]
+    },
+    "twilight": {
+      "source": "animaJS",
+      "near": {
+        "file": "animals-twilight.glb",
+        "bytes": 1394480,
+        "sha256": "1ba0185deb555dcf20ec947f6b761f2b18ad9c454fe3e7d506faf3f9fdbe983b"
+      },
+      "far": {
+        "file": "animals-twilight-far.glb",
+        "bytes": 128036,
+        "sha256": "aa172b8aa3fc53316cdfeb14b985bbc872b2c8f13cd5ee31998563081259047f"
+      },
+      "entries": [
+        {
+          "key": "common-mosquito",
+          "span": 0.00922,
+          "near": 11224,
+          "far": 1092,
+          "parts": 8
+        },
+        {
+          "key": "common-midge",
+          "span": 0.0120782,
+          "near": 13452,
+          "far": 1238,
+          "parts": 8
+        },
+        {
+          "key": "common-pipistrelle",
+          "span": 0.224,
+          "near": 17792,
+          "far": 1326,
+          "parts": 1
+        }
+      ]
+    },
+    "freshwater": {
+      "source": "animaJS",
+      "near": {
+        "file": "animals-freshwater.glb",
+        "bytes": 1468216,
+        "sha256": "2ede98b82823f51d7166db97691227b2505ba14b3e86c387e8e5414047258f88"
+      },
+      "far": {
+        "file": "animals-freshwater-far.glb",
+        "bytes": 94060,
+        "sha256": "1ed38b2d5abe4dcde310d78e896a6005a8c5616fecfbc6a91e2069625e26e235"
+      },
+      "entries": [
+        {
+          "key": "roach",
+          "span": 0.194,
+          "near": 27388,
+          "far": 1356,
+          "parts": 1
+        },
+        {
+          "key": "stickleback",
+          "span": 0.064,
+          "near": 21734,
+          "far": 1376,
+          "parts": 1
+        }
+      ]
+    },
+    "gastropods": {
+      "source": "animaJS",
+      "near": {
+        "file": "animals-gastropods.glb",
+        "bytes": 1583248,
+        "sha256": "22ea426b5b482668659fc5ce4eaecd429d7ad99d4e817af588e39fb7e6cde9f3"
+      },
+      "far": {
+        "file": "animals-gastropods-far.glb",
+        "bytes": 101700,
+        "sha256": "f592b4d2022f11603a78d0651b872e8dd602059ed5492442afbe9b68156e43d6"
+      },
+      "entries": [
+        {
+          "key": "roman-snail",
+          "span": 0.095,
+          "near": 35226,
+          "far": 1906,
+          "parts": 1
+        },
+        {
+          "key": "red-slug",
+          "span": 0.129,
+          "near": 24260,
+          "far": 1400,
+          "parts": 1
+        }
+      ]
+    },
+    "carnivores": {
+      "source": "animaJS",
+      "near": {
+        "file": "animals-carnivores.glb",
+        "bytes": 2144456,
+        "sha256": "2eb36c7dece327f11e7da7688fc68351f84d4f5d42b1c9c4d3bf0ad7f79448f3"
+      },
+      "far": {
+        "file": "animals-carnivores-far.glb",
+        "bytes": 110536,
+        "sha256": "3b3109cd248958b7353e3cc8289d914ed07741a1d2a823d30f24ece12c9966d9"
+      },
+      "entries": [
+        {
+          "key": "domestic-cat",
+          "span": 0.764,
+          "near": 33940,
+          "far": 1810,
+          "parts": 1
+        },
+        {
+          "key": "red-fox",
+          "span": 1.1842000000000001,
+          "near": 35394,
+          "far": 1828,
+          "parts": 1
+        }
+      ]
+    },
+    "woodlandEdge": {
+      "source": "animaJS",
+      "near": {
+        "file": "animals-woodlandEdge.glb",
+        "bytes": 4317668,
+        "sha256": "76d7a22860be1da3c2d5ebe34db30523a621e5776b061838582be6f23b235296"
+      },
+      "far": {
+        "file": "animals-woodlandEdge-far.glb",
+        "bytes": 242172,
+        "sha256": "0319a71e6ba657e627617d41459c28122b1599695327f0d4f3d8a67c045cc22e"
+      },
+      "entries": [
+        {
+          "key": "red-squirrel",
+          "span": 0.42336799999999997,
+          "near": 35052,
+          "far": 1926,
+          "parts": 1
+        },
+        {
+          "key": "hedgehog",
+          "span": 0.27597499999999997,
+          "near": 31900,
+          "far": 1666,
+          "parts": 1
+        },
+        {
+          "key": "brown-hare",
+          "span": 0.636641,
+          "near": 30523,
+          "far": 1772,
+          "parts": 1
+        },
+        {
+          "key": "wild-rabbit",
+          "span": 0.40384700000000007,
+          "near": 30523,
+          "far": 1772,
+          "parts": 1
+        }
+      ]
+    },
+    "reptiles": {
+      "source": "animaJS",
+      "near": {
+        "file": "animals-reptiles.glb",
+        "bytes": 4996256,
+        "sha256": "c6c85b3a03feddbf2581200b7cbe0540a56f0cbf3b51e8a3f62a91e5eab4c036"
+      },
+      "far": {
+        "file": "animals-reptiles-far.glb",
+        "bytes": 342512,
+        "sha256": "f920a95895ef08fa3854f2db90c590e9447818bf8cc6d452b7993169214409be"
+      },
+      "entries": [
+        {
+          "key": "sand-lizard",
+          "span": 0.2082,
+          "near": 27912,
+          "far": 1400,
+          "parts": 1
+        },
+        {
+          "key": "wall-lizard",
+          "span": 0.186,
+          "near": 27912,
+          "far": 1400,
+          "parts": 1
+        },
+        {
+          "key": "slow-worm",
+          "span": 0.31435,
+          "near": 27968,
+          "far": 1794,
+          "parts": 1
+        },
+        {
+          "key": "grass-snake",
+          "span": 0.79,
+          "near": 32752,
+          "far": 1794,
+          "parts": 1
+        },
+        {
+          "key": "smooth-snake",
+          "span": 0.5643199999999999,
+          "near": 32752,
+          "far": 1794,
+          "parts": 1
+        },
+        {
+          "key": "adder",
+          "span": 0.6,
+          "near": 32752,
+          "far": 1794,
+          "parts": 1
         }
       ]
     }

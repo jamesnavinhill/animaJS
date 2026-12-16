@@ -3,6 +3,7 @@ import { animalPacks as packs, animalSpecies as speciesIndex, regionalAnimalKeys
 import { clamp } from '../src/frame.js'
 import { biomes, selectAnimals } from '../src/ecology.js'
 import { hunting, fieldSite, preferredSite } from './sites.js'
+import { carnivoreActions } from '../src/carnivores.js'
 import { voleHunters } from '../src/hunt.js'
 
 const $ = id => document.getElementById(id)
@@ -32,12 +33,13 @@ const settings = {
   weather: choice('weather', ['sun', 'cloud', 'rain'], 'sun'), flower: params.get('flower') !== '0',
   visible: params.get('visible') !== '0', contacts: params.get('contacts') === '1', studio: params.get('studio') === '1',
   clean: params.has('clean'), bench: params.has('bench'), yaw: numeric('yaw', 0, -10000, 10000),
-  activity:choice('activity',voleHunters.includes(params.get('species'))?['rest','flight','flock','hunt']:['rest','flight','flock'],''),
+  activity:choice('activity',speciesIndex[params.get('species')]?.pack==='carnivores'?carnivoreActions:voleHunters.includes(params.get('species'))?['rest','flight','flock','hunt']:['rest','flight','flock'],''),
+  detail:choice('detail',['auto','close','standard','far'],'auto'),
   biome:choice('biome',Object.keys(biomes),params.get('activity')==='hunt'?'meadow':''),
   moisture:choice('moisture',['0.2','0.8'],'auto'),cover:choice('cover',['0.25','0.88'],'auto'),
   artificialLight:params.get('artificialLight')==='1',
   nearWater:choice('nearWater',['0','1'],'auto'),
-  elevation: numeric('elevation', 0, -1.6, 1.4), zoom: numeric('zoom', 1, 0.46, 2.45),
+  elevation: numeric('elevation', 0, -1.6, 1.4), zoom: numeric('zoom', 1, 0.123, 2.45),
 }
 if (settings.world !== 'globe' && settings.camera === 'back') settings.camera = 'wide'
 const canvas = $('canvas')
@@ -71,8 +73,8 @@ async function start() {
   const rows = Math.ceil(speciesKeys.length / 7)
   $('more').querySelector('span').textContent=speciesKeys.length
   const categories={regional:key=>regionalAnimalKeys.includes(key),birds:key=>speciesIndex[key].kind==='bird',
-    nearby:key=>localKeys.includes(key),
-    invertebrates:key=>['insect','annelid'].includes(speciesIndex[key].kind)}
+    nearby:key=>localKeys.includes(key),'all-mammals':key=>speciesIndex[key].kind==='mammal',
+    invertebrates:key=>['insect','annelid','mollusc'].includes(speciesIndex[key].kind)}
   let captionKey = null, loading = false, selection = 0
   for (const [k, label] of Object.entries(packs)) {
     if (speciesKeys.some(key => speciesIndex[key].pack === k)) $('packs').add(new Option(label, k))
@@ -119,18 +121,25 @@ async function start() {
     $('latin').textContent = latin
     $('counter').textContent = String(speciesKeys.indexOf(species) + 1).padStart(2, '0') + ' / ' + speciesKeys.length
     const entry=speciesIndex[species]
-    setTabs('species','filter',entry.kind==='bird'?'birds':entry.kind==='mammal'?'mammals':
-      entry.kind==='amphibian'?'amphibians':'invertebrates')
+    setTabs('species','filter',entry.kind==='bird'?'birds':entry.kind==='mammal'?'all-mammals':entry.kind==='reptile'?'reptiles':
+      entry.kind==='amphibian'?'amphibians':entry.kind==='fish'?'freshwater':'invertebrates')
     setTabs('catalogList', 'species', species)
   }
   function controls() {
     const { species, world, camera } = settings
+    $('detail').value=settings.detail
     caption(species)
     setTabs('worlds', 'world', world)
     setTabs('cameras', 'camera', camera)
     icon('pause', playing ? 'pause' : 'play', playing ? 'Pause' : 'Play')
     icon('visible', settings.visible ? 'eye' : 'hide', settings.visible ? 'Hide animals' : 'Show animals')
     const entry=speciesIndex[species]
+    const destination=({kestrel:'kestrel',buzzard:'kestrel','barn-owl':'kestrel','domestic-cat':'cat','red-fox':'fox',
+      'common-vole':'nest','barn-swallow':'swallow','common-pipistrelle':'dusk',hedgehog:'night','glow-worm':'night'})[species]??
+      ({amphibian:'frog',fish:'stream',reptile:'bask',mollusc:'night'})[entry.kind]??'rain'
+    $('fieldLink').href='?living='+destination+'&backend='+settings.backend
+    $('gaits').hidden=entry.pack!=='carnivores'
+    if (entry.pack==='carnivores') $('gait').value=settings.activity||'walk'
     $('activities').hidden=entry.kind!=='bird'
     $('hunt').hidden=!voleHunters.includes(species)
     viewer.classList.toggle('hunting',!$('hunt').hidden)
@@ -169,7 +178,7 @@ async function start() {
       $('activate').hidden = info.state !== 'inactive'
       if (!$('panel').hidden) {
         $('numbers').innerHTML = [
-          ['Visible', info.visible + ' / ' + info.population], ['Near · Far', info.near + ' · ' + info.far],
+          ['Visible', info.visible + ' / ' + info.population], ['Close · Near · Far', info.close + ' · ' + (info.near-info.close) + ' · ' + info.far],
           ['Animal triangles', number(info.triangles)], ['Animal draws', info.calls],
           ['Total draws', info.totalCalls], ['CPU per frame', fmt(info.cpuMs.toFixed(2)) + ' ms'],
           ['Camera', fmt(info.distance.toFixed(3)) + ' m'], ['Frame cap', fps + ' fps'],
@@ -274,6 +283,17 @@ async function start() {
       : ['wind', 'tilt', 'hour'].includes(id) ? Number(e.target.value) : e.target.value })
   }
   $('visible').onclick = () => change({ visible: !settings.visible })
+  for(const key of carnivoreActions) $('gait').add(new Option(key[0].toUpperCase()+key.slice(1),key))
+  function nextGait(direction) {
+    const n=carnivoreActions.length
+    const to=($('gait').selectedIndex+direction+n)%n
+    seconds=last=next=0
+    change({activity:carnivoreActions[to]})
+  }
+  $('detail').onchange=()=>change({detail:$('detail').value})
+  $('prevGait').onclick=()=>nextGait(-1)
+  $('nextGait').onclick=()=>nextGait(1)
+  $('gait').onchange=()=>nextGait(0)
   $('species').onclick=event=>{
     const choice=event.target.closest('button[data-filter]')?.dataset.filter
     if(!choice) return
@@ -327,7 +347,7 @@ async function start() {
     e.preventDefault()
     const link = new URL(location.href)
     link.searchParams.set('backend', settings.backend === 'gpu' ? 'gl' : 'gpu')
-    for (const key of ['world', 'camera', 'species', 'activity', 'wind', 'tilt', 'season', 'weather', 'hour', 'yaw', 'elevation', 'zoom','biome','moisture','cover','nearWater']) {
+    for (const key of ['world', 'camera', 'species', 'activity', 'detail', 'wind', 'tilt', 'season', 'weather', 'hour', 'yaw', 'elevation', 'zoom','biome','moisture','cover','nearWater']) {
       link.searchParams.set(key, settings[key])
     }
     for (const key of ['flower', 'visible', 'contacts', 'studio','artificialLight']) link.searchParams.set(key, Number(settings[key]))
@@ -356,7 +376,8 @@ async function start() {
   canvas.onwheel = e => {
     e.preventDefault()
     if (settings.camera === 'two') return
-    settings.zoom = clamp(settings.zoom * Math.exp(e.deltaY * 0.001), 0.46, 2.45)
+    const minZoom=({scuttle:.186,slither:.123,stride:.31,school:.306})[speciesIndex[settings.species].motion]??.46
+    settings.zoom = clamp(settings.zoom * Math.exp(e.deltaY * 0.001), minZoom, 2.45)
     dirty = true
     queue()
   }
@@ -396,7 +417,8 @@ async function start() {
   })
 }
 
-start().catch(error => {
+const launch=params.has('living')?import('./living.js').then(app=>app.living(canvas,settings,params)):start()
+launch.catch(error => {
   $('loading').textContent = error.message
   if (settings.backend === 'gpu') {
     const fallback = document.createElement('a')
