@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {faceSurface,socket} from './sockets.mjs'
+import {weightedGeometry} from './skin-field.mjs'
 import { ease, fur, grid, loft, metres, mix, oval, part, pi, rgb, sat, sweep, tau } from './sculpt.mjs'
 
 // Body and skull profiles are transverse sections [x, centre y, height
@@ -99,11 +101,15 @@ function coat(g,path,head=false){
     if(head) {
       const d=Math.hypot((p[0]-ex)/(r*1.47),(p[1]-ey)/(r*1.19))
       // Seat the eye in the cheek and leave a rounded orbital ridge.
-      const recess=0.31*r*Math.exp(-1.28*d*d)
+      const recess=.068*r*Math.exp(-1.28*d*d)
       p[2]-=Math.sign(nz)*recess
-      p[1]+=head&&p[1]>ey?0.19*r*Math.exp(-1.98*(d-1)**2):0
+      p[1]+=head&&p[1]>ey?.081*r*Math.exp(-1.98*(d-1)**2):0
     }
   })
+  if(head) {
+    g.surface=faceSurface(mesh.mesh.geometry,spec.pivot[0])
+    mesh.mesh.userData.bind=bindPair(3,4,x=>ease(spec.skull[0][0],spec.pivot[0],x))
+  }
   if(!far) {
     const f=shrew?0.62:dormouse?1.26:1
     fur(mesh,head?2050:4150,(head?1.77:mole?1.87:3.51)*f,(head?0.329:0.462)*f,-1,head?104:789)
@@ -116,6 +122,7 @@ function ear(g,s){
   const c=rgb(0)
   // Curl the rim of the pinna back towards the crown. The inside is
   // recessed, with the opening directed forward as well as laterally.
+  const before=g.head.children.length
   grid(g.head,g.far?5:12,g.far?8:24,(u,v,put)=>{
     const a=tau*v,b=pi*u
     const radius=Math.sin(b),w=radius*Math.cos(a),h=radius*Math.sin(a)
@@ -130,34 +137,28 @@ function ear(g,s){
     sweep(g.head,[[x+r*0.42,y-r*0.39,s*z,r*0.081],[x+r*0.02,y-r*0.28,s*(z+r*0.181),r*0.116],
       [x-r*0.37,y+r*0.033,s*(z+r*0.32),r*0.08],[x-r*0.42,y+0.42*r,s*(z+0.381*r),0.032]],8,5,0xb78270)
   }
+  for(const detail of g.head.children.slice(before))detail.userData.bone=s<0?5:6
 }
 function face(g) {
   const {head,spec,mole,shrew,dormouse,far}=g
   const [nx,ny,n]=spec.nose
   const pink=mole?0xcc8b78:shrew?0x9a6756:0xb26d67
-  const black=0x161116
-  oval(head,[nx,ny,0],[n*0.667,n*0.669,n],pink,far?7:13)
+  oval(head,[nx,ny,0],[n*0.667,n*0.669,n],pink,far?7:13).userData.bone=9
   for(const s of [-1,1]) {
-    const [ex,ey,ez,r]=spec.eye
+    const [ex,ey,,r]=spec.eye
     if(spec.ear) ear(g,s)
-    const eye=(depth,fx,fy,fz,hue)=>oval(head,[ex+0.3*depth*r,ey,s*(ez+depth*r)],[fx*r,fy*r,fz*r],hue,
-      far?7:16,[0,s*0.31,0])
-    eye(-0.15,1.08,1.044,0.894,black)
-    if(far) continue
-    eye(0.073,0.945,0.911,0.75,dormouse?0x231b1c:0x351e15)
-    eye(0.25,0.79,0.833,0.62,0x0b0b0e)
-    oval(head,[ex+r*0.514,ey+r*0.32,s*(ez+r*0.778)],[r*0.16,r*0.155,r*0.109],0xfffaeb,8)
-    oval(head,[ex,ey+r*0.227,s*(ez+0.867*r)],[r*0.072,r*0.05,r*0.061],0xa8bec4,6)
-    const lid=[[ex-r*1.14,ey-0.17*r,s*(ez+0.36*r),0.063*r],
-      [ex-0.57*r,ey+0.899*r,s*(ez+0.239*r),0.13*r],
-      [ex+0.58*r,ey+0.843*r,s*(ez-0.11*r),0.127*r],
-      [ex+r,ey-0.21*r,s*(ez-0.17*r),0.029*r]]
-    sweep(head,lid,10,5,0x48312a)
-    oval(head,[nx+0.529*n,ny+0.101*n,s*0.503*n],[n*0.129,n*0.173,n*0.261],0x472627,9)
+    socket(head,{x:ex,y:ey,r:r*(mole?.733:dormouse?.814:.928),sign:s,id:s<0?7:8,
+      far,surface:g.surface,iris:dormouse?0x302728:0x402c23,fur:spec.coat[0],round:.946,slant:-.137})
+    if(far)continue
+    oval(head,[nx+0.529*n,ny+0.101*n,s*0.503*n],[n*0.129,n*0.173,n*0.261],0x472627,9).userData.bone=9
     const jaw=shrew?0.7:mole?1.32:dormouse?1.61:1
-    sweep(head,[[nx-0.72*jaw,ny-0.97*jaw,s*1.19*jaw,0.094*jaw],
-      [nx-2.57*jaw,ny-2.78*jaw,s*3.71*jaw,0.184*jaw],
-      [nx-5.31*jaw,ny-3.26*jaw,s*6.92*jaw,0.071*jaw]],6,4,0x5d392e)
+    const lip=[]
+    for(let i=0;i<9;i++){
+      const u=i/8,x=nx-n*(.38+2.49*u),y=ny-n*(.687+.741*Math.sin(1.58*u))
+      const z=g.surface(x,y)
+      if(z>.01)lip.push([x,y,s*z,.072*n*(.26+.74*Math.sin(pi*u))])
+    }
+    if(lip.length>2)sweep(head,lip,9,4,0x51332d)
     // Different lengths and directions prevent the whiskers forming a fan of parallel wires.
     for(let i=0;i<9;i++){
       const d=Math.sin(i*84.4),dy=(i-4.1)*0.406,reach=(0.784+0.28*Math.cos(i*2.7))*jaw
@@ -165,9 +166,19 @@ function face(g) {
       const p=[[x,y,s*2.78*jaw,0.081*jaw],[x+2.7*d*reach,y+dy*reach,s*9.5*reach,0.078*jaw],
         [x+(3.23*d-1.11)*reach,y+(dy*2.2+0.69)*reach,s*17*reach,0.044*jaw],
         [x+(6.9*d-5.8)*reach,y+(dy*3.8-0.32)*reach,s*26*reach,0.012]]
+      for(const row of p) row[1]=Math.max(row[1],spec.floor*(mole?.586:shrew?.534:.611))
       sweep(head,p,7,3,i%3===0?0xc1b8a7:0x705349)
     }
   }
+}
+
+function influence(a,b,t,ids,weights){
+  const n=Math.round(255*sat(t))
+  if(n<128){ids.push(a,b,0,0);weights.push(255-n,n,0,0)}
+  else{ids.push(b,a,0,0);weights.push(n,255-n,0,0)}
+}
+function bindPair(a,b,amount){
+  return (p,i,ids,weights)=>influence(a,b,amount(1000*p.x,1000*p.y,1000*p.z,i),ids,weights)
 }
 
 function paw(g,s,fore) {
@@ -177,39 +188,50 @@ function paw(g,s,fore) {
   const id=(fore?'fore':'hind')+(s>0?'Right':'Left')
   const space=part(root,id,[x,y,z])
   const dig=mole&&fore
-  const wristX=x+(dig?0.81:fore?-0.213:-1.03)*r,wristZ=z+s*(dig?2.45:fore?0.53:0.68)*r
-  const palmX=wristX+paw*(dig?0.39:0.27),palmZ=wristZ+s*paw*(dig?0.301:0.023)
-  const pale=mole?0xb7806d:shrew?0x8c614f:dormouse?0xc69384:0xb0836d
+  const slot=(fore?0:2)+(s>0?1:0),bone=18+slot*4
+  const wristX=x+(dig?.81:fore?-.22:-1.43)*r,wristZ=z+s*(dig?2.45:fore?.59:.887)*r
+  const palmX=wristX+paw*(dig?.39:fore?.174:.563),palmZ=wristZ+s*paw*(dig?.301:.023)
+  const A=[x,y,z*.81],B=[x+(dig?-.61:fore?-1.27:1.61)*r,floor*(fore?.45:.354),z+s*r*(dig?1.68:fore?.423:.861)]
+  const C=[wristX,floor+r*(dig?.84:fore?1.187:1.948),wristZ]
+  const D=[palmX,floor+(dig?.533:.348)*r,palmZ]
+  space.userData.bone=bone+3
+  const pale=mole?0x966455:shrew?0x8c614f:dormouse?0xc69384:0xb0836d
   const footDark=mole?0x986553:0x835a4a
-  const skin=rgb(pale),body=rgb(spec.coat[1]),tone=rgb(0)
+  const skin=rgb(pale),body=rgb(spec.coat[1]).lerp(rgb(spec.coat[2]),mole?.09:shrew?.206:.365),tone=rgb(0)
+  const between=(a,b,t)=>a.map((v,k)=>mix(v,b[k],t))
   const path=[
-    [x,y,z*0.52,r*1.16],
-    [x+(fore?-0.7:0.73)*r,floor*0.286,z+s*r*(dig?1.61:0.36),r*(fore?1.09:1.381)],
-    [x+(dig?-0.36:fore?-0.76:-0.31)*r,floor*0.588,z+s*r*(dig?1.97:0.64),r*(dig?0.921:0.76)],
-    [wristX,floor+r*0.72,wristZ,0.429*r],
-    [palmX,floor+r*0.415,palmZ,0.31*r],
+    [...A,r*1.04],[...between(A,B,.52),r*(fore?1.122:1.492)],
+    [...B,r*(fore?1.02:1.077)],[...between(B,C,.48),r*(fore?.782:.854)],
+    [...C,r*(dig?.748:.574)],[...between(C,D,.55),r*(fore?.401:.361)],
+    [...D,r*(dig?.446:.288)]
   ]
-  const elbow=sweep(space,path,far?5:14,far?5:13,(u,v)=>tone.copy(body)
-    .lerp(skin,ease(dig?0.41:0.54,0.849,u)).multiplyScalar(0.94+0.097*Math.sin(183*u+42*v)))
-  if(!far) fur(elbow,214,1.66,0.22,1,fore?125:343)
-  if(!far){
-    // Full hind haunch and furry forearm fold into the body above the wrist.
-    oval(space,[x+(fore?-0.41:0.01)*r,-r*0.698,z+s*r*0.284],
-      [r*(fore?1.08:1.364),r*(fore?1.288:1.681),r*0.92],spec.coat[1],11,[0,0,fore?-0.685:0.312])
+  const elbow=sweep(space,path,far?7:18,far?6:14,(u,v)=>tone.copy(body)
+    .lerp(skin,ease(dig?.386:fore?.58:.608,.844,u)).multiplyScalar(.912+.116*Math.sin(183*u+42*v)))
+  // Blend by arc station. Weighting purely by height would join the two
+  // sides of a folded hock, pinching the shin when the ankle lifts.
+  elbow.mesh.userData.bind=(_p,i,ids,w)=>{
+    const u=Math.floor(i/elbow.cols)/elbow.rows*3
+    const j=Math.min(2,Math.max(0,Math.floor(u-.5)))
+    influence(bone+j,bone+j+1,ease(j+.603,j+1.385,u),ids,w)
   }
-  oval(space,[palmX,floor+(dig?0.48:0.316)*r,palmZ],
-    [paw*(dig?0.56:0.417),r*(dig?0.443:0.288),paw*(dig?0.687:0.249)],pale,far?6:15,
-    [dig?s*0.273:0,dig?0.247*s:0,0])
+  if(!far){
+    fur(elbow,396,.284*r,.044*r,1,fore?125:343,.618)
+    const thigh=oval(space,[x+(fore?-.273:.38)*r,-r*.63,z+s*r*.324],
+      [r*(fore?1.192:1.673),r*(fore?1.311:1.756),r*.934],spec.coat[1],13,[0,0,fore?-.44:.352])
+    thigh.userData.bind=bindPair(fore?2:0,bone,(_x,y)=>ease(.52*r,-1.13*r,y))
+  }
+  oval(space,D,[paw*(dig?.56:.399),r*(dig?.425:.301),paw*(dig?.687:.197)],pale,far?6:13,
+    [dig?s*.193:0,dig?.172*s:0,0])
   const digits=dig||!fore?5:4
   let contact
   for(let j=0;j<digits;j++){
     const a=2*j/(digits-1)-1
-    const dx=paw*(dig?1.09:0.821)*(1-(dig?0.124:0.29)*a*a)
-    const dz=s*paw*(dig?0.433+a*0.98:0.046+0.476*a)
+    const dx=paw*(dig?1.09:fore?.642:.662)*(1-(dig?0.124:0.29)*a*a)
+    const dz=s*paw*(dig?.433+a*.98:.031+.358*a)
     const width=dig?1.58:0.076*paw
     const tx=palmX+dx,tz=palmZ+dz
     const centre=j===Math.floor(digits/2)
-    if(centre) contact=[tx,floor,tz]
+    if(centre) contact=[tx,floor,dig?tz:palmZ]
     if(far&&!centre&&!dig) continue
     const a0=palmX+0.153*paw, z0=palmZ+s*paw*a*(dig?0.496:0.156)
     if(dig&&!far) {
@@ -223,6 +245,7 @@ function paw(g,s,fore) {
       [tx,floor+0.018,tz,0.015]],far?3:7,far?3:5,u=>u<0.44?footDark:u<0.71?pale:dig?0xe0c594:0xeac9a5)
   }
   anchors[id+'Toe']=metres(contact)
+  anchors.legs[slot]=[A,B,C,D,contact].map(metres)
 }
 
 function plume(g){
@@ -237,20 +260,60 @@ function plume(g){
   })
   if(!far&&dormouse) fur(surface,3930,12.41,1.08,1,71)
   if(!far&&!mole&&!dormouse) fur(surface,403,1.762,0.154,1,62)
+  const spline=new T.CatmullRomCurve3(path.map(q=>new T.Vector3(...q)),false,'centripetal')
+  const spans=spline.getPoints(8)
+  g.anchors.brush=spans.map(p=>metres(p.toArray()))
+  const weights=(p,i,ids,w)=>{
+    let best=Infinity,at=0
+    const q=p.clone().multiplyScalar(1000)
+    for(let j=0;j<8;j++){
+      const a=spans[j],d=spans[j+1].clone().sub(a)
+      const u=sat(q.clone().sub(a).dot(d)/d.lengthSq())
+      const d2=q.distanceToSquared(d.multiplyScalar(u).add(a))
+      if(d2<best){best=d2;at=j+u}
+    }
+    const k=Math.min(6,Math.max(0,Math.floor(at-.5)))
+    influence(10+k,11+k,ease(k+.594,k+1.419,at),ids,w)
+  }
+  for(const o of tail.children)o.userData.bind=weights
 }
 
 export function buildMammal(key,far=false){
   const spec=shapes[key]
   if(!spec) throw new RangeError('Unknown mammal '+key)
   const root=new T.Group()
-  const anchors={nose:metres([spec.nose[0],spec.nose[1],0]),tailTip:metres(spec.tail.at(-1).slice(0,3))}
+  const anchors={legs:[],skin:34,nose:metres([spec.nose[0],spec.nose[1],0]),tailTip:metres(spec.tail.at(-1).slice(0,3))}
   const g={spec,root,far,body:part(root,'body'),head:part(root,'head',spec.pivot),anchors,
     mole:key==='european-mole',shrew:key==='common-shrew',dormouse:key==='edible-dormouse'}
+  const [chest,hip]=spec.leg
+  const pivot=spec.pivot
+  anchors.chest=metres([chest,0,0])
+  anchors.hips=metres([hip,0,0])
+  anchors.head=metres(pivot)
+  anchors.neck=metres([.67*chest+.33*pivot[0],pivot[1]*.6,0])
+  anchors.scale=-spec.floor/21.22
+  anchors.eyes=[]
+  anchors.ears=[]
+  anchors.tail=metres(spec.tail[0].slice(0,3))
+  g.head.userData.bone=4
   coat(g,spec.torso)
+  const mid=(chest+hip)/2
+  for(const o of g.body.children)o.userData.bind=(p,i,ids,w)=>{
+    const x=p.x*1000
+    if(x<mid)influence(0,1,ease(hip,mid,x),ids,w)
+    else if(x<chest)influence(1,2,ease(mid,chest,x),ids,w)
+    else influence(2,3,ease(chest,spec.torso.at(-1)[0],x),ids,w)
+  }
   coat(g,spec.skull,true)
+  for(const sign of [-1,1]) {
+    const [x,y]=spec.eye
+    anchors.eyes.push(metres([x,y,sign*spec.eye[2]]))
+    const [a,b,z]=spec.ear??spec.pivot
+    anchors.ears.push(metres([a,b,sign*z]))
+  }
   face(g)
   plume(g)
   for(const s of [-1,1]) for(const fore of [true,false]) paw(g,s,fore)
   anchors.feet=['foreLeftToe','foreRightToe','hindLeftToe','hindRightToe'].map(k=>anchors[k])
-  return {root,span:spec.span*0.001,fit:spec.fit*0.001,foot:spec.floor*0.001,focus:metres(spec.focus),anchors}
+  return {geometry:weightedGeometry(root,1),span:spec.span*0.001,fit:spec.fit*0.001,foot:spec.floor*0.001,focus:metres(spec.focus),anchors}
 }

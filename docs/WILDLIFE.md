@@ -22,8 +22,22 @@ Choose **Follow** or **Overview**. Click the ground to place an observer, press 
 | [Nursery](https://maxliebscher.github.io/animaJS/?living=nest) | Follow the voles to a burrow. The life cycle runs faster here. |
 | [The flower strip](https://maxliebscher.github.io/animaJS/?living=bloom) | Cut an occupied stem and follow the pollinator to another flower. |
 | [In the sun](https://maxliebscher.github.io/animaJS/?living=bask) | The sand lizard hunts ants and seeks cover when it rains. |
-| [Under the hedge](https://maxliebscher.github.io/animaJS/?living=night) | A hedgehog finds a slug. Switch on artificial light and watch the glow-worms. |
+| [Under the hedge](https://maxliebscher.github.io/animaJS/?living=night) | A hedgehog finds a slug. Watch flying lesser glow-worms and wingless common glow-worms, then switch on artificial light. |
 | [Below the surface](https://maxliebscher.github.io/animaJS/?living=stream) | Roach and sticklebacks steer apart, scatter and regroup. |
+| [Hind and calf](https://maxliebscher.github.io/animaJS/?living=deer) | A calf keeps pace with its mother across the clearing. Approach the hind and watch the alarm pass through the group. |
+| [Under the oaks](https://maxliebscher.github.io/animaJS/?living=boar) | The sow searches the leaf litter for acorns. Follow a striped piglet as the family turns towards cover. |
+| [A break in the trees](https://maxliebscher.github.io/animaJS/?living=wolf) | The wolf can single out a fawn. Watch the doe react, then try the same approach with more cover. |
+| [Above the treeline](https://maxliebscher.github.io/animaJS/?living=ridge) | Ibex and chamois graze by the rocks. Choose a marmot in the field notes to watch it retreat to its burrow. |
+| [Beside the sett](https://maxliebscher.github.io/animaJS/?living=sett) | Watch the badger search for worms in the rain. Clear the sky to dry out the soil. |
+| [The stubble field](https://maxliebscher.github.io/animaJS/?living=flush) | A pair of pheasants searches for grain. Approach them and follow the first wingbeats above the stubble. |
+| [The willow bank](https://maxliebscher.github.io/animaJS/?living=lodge) | Follow a beaver to the willow shoots. Approach the bank and watch it seek cover in the reeds. |
+| [On the river](https://maxliebscher.github.io/animaJS/?living=otter) | An otter pursues a shoal of roach. Switch to the overview to see the fish change direction. |
+| [Mare and foal](https://maxliebscher.github.io/animaJS/?living=stable) | A young foal shadows the bay mare. Approach them to see the change of gait as they move away together. |
+| [In the pasture](https://maxliebscher.github.io/animaJS/?living=pasture) | A calf follows a Holstein cow. Select the ewe to see how her lamb keeps a shorter distance. |
+| [Scratching for grain](https://maxliebscher.github.io/animaJS/?living=yard) | The hen pecks at scattered grain. Her chicks can follow her on foot while the rooster watches. |
+| [The barn cats](https://maxliebscher.github.io/animaJS/?living=kittens) | Two kittens follow their mother towards a bowl. Approach the family to see where they take shelter. |
+
+Add `&sculpt=1` to [Mare and foal](https://maxliebscher.github.io/animaJS/?living=stable&sculpt=1) or [The barn cats](https://maxliebscher.github.io/animaJS/?living=kittens&sculpt=1) to use the [optional textured models](https://github.com/maxliebscher/animaJS/tree/main/extras/sculpts). Each distinct model downloads once per scene and shares its geometry between actors. A missing sculpt falls back to the base pack.
 
 Each [starting setup](../example/encounters.js) supplies animals, food, resting places, bounds and a seed. Targets, capture outcomes and the time of each catch come from the simulation. To inspect an instant, open [a paused pounce](https://maxliebscher.github.io/animaJS/?living=cat&t=2.93&pause&notes). Add `&backend=gpu` for native WebGPU or `&fps=60` for a 60 fps cap. Living habitats default to 30 fps. A paused or hidden lab stops requesting animation frames.
 
@@ -93,9 +107,15 @@ Advance the world once per simulation step. Render as many camera views as requi
 - `makeWildlifePose({ world, actor, model, ground, water })` returns a single sampler for custom submission. Call it with elapsed seconds. The layer manages the shared grip, interpolation, line mesh and grouping for a complete encounter.
 - Groups reuse meshes, skeletons and instance buffers. `batchFar` defaults to true in the layer and can be disabled. Dispose the layer before releasing its models. If several tiles share a map, only its owner should dispose it, after the last tile closes.
 
+### Young animals
+
+Fifteen juvenile models have adult counterparts. A young animal can follow a parent, move to its flank or seek refuge. Ground animals reserve space around the hips, chest and head. The simulation tests nearby family members with a small set of circles, so a moving foal can stay alongside a mare in a narrow lane. Ears, tails and individual strands can still overlap.
+
+`actor.scale` describes progress through a life stage. The rendering adapter uses `rigScale` for height and width and `rigLength` along the direction of travel. Both change during growth. The adapter resolves planted feet in the same scaled space as the actor. Around maturity it accounts for the change in proportions between rigs. The mesh itself switches when the actor changes key. Load both juvenile and adult keys for long-running scenes.
+
 ## Decisions and population
 
-The [118 profiles](../src/life-profiles.js) supply speed, escape response, sight distance, food, prey, refuge, nursery and breeding months. They include 78 potential hunters and 701 directed prey relationships. A local spatial index limits neighbour searches. A hungry animal weighs distance, movement, heading and target preference. A committed strike tests the target's actual position and cover. Moving out of reach, taking shelter or breaking line of sight can change the result.
+The [210 profiles](../src/life-profiles.js) supply speed, escape response, sight distance, food, prey, refuge, nursery and breeding months. They include 117 profiles with prey and 1,054 directed prey relationships. A local spatial index limits neighbour searches. A hungry animal weighs distance, movement, heading and target preference. A committed strike tests the target's actual position and cover. Moving out of reach, taking shelter or breaking line of sight can change the result.
 
 | Host input | Effect |
 | --- | --- |

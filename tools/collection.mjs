@@ -41,8 +41,9 @@ await withBrowser(async (browser, url) => {
         }
         assert.equal(off.wakeCalls, 0)
         assert.equal(off.reflectionCalls, 0)
-        assert.equal(data.reflectionCalls, Number(animalSpecies[key].activity==='swim'))
-        if (animalSpecies[key].motion === 'skate') assert.equal(data.wakeCalls, 1)
+        const swim = animalSpecies[key].activity === 'swim' || animalSpecies[key].motion === 'paddle'
+        assert.equal(data.reflectionCalls, Number(swim), key + ' water reflection')
+        if (swim || animalSpecies[key].motion === 'skate') assert.equal(data.wakeCalls, 1, key + ' wake')
         entries.push({ world, key, time: t, state: data.state, visible: data.visible,
           calls: data.calls, triangles: data.triangles, wakeCalls: data.wakeCalls, wakeTriangles:data.wakeTriangles,
           reflectionCalls:data.reflectionCalls,reflectionTriangles:data.reflectionTriangles,

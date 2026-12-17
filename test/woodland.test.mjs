@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, Vector3 } from 'three'
 import { buildWoodland } from '../tools/woodland.mjs'
-import { makeWoodland } from '../src/woodland.js'
+import { makeWoodland, woodlandGaits } from '../src/woodland.js'
 import { makeSurface } from '../src/frame.js'
 
-const keys=['red-squirrel','hedgehog','brown-hare','wild-rabbit']
+const keys=['red-squirrel','hedgehog','brown-hare','wild-rabbit','leveret','rabbit-kit',
+  'mountain-hare','domestic-rabbit','lop-rabbit']
 
 const cache=new Map()
 function makeModel(key,far=false){
@@ -26,8 +27,12 @@ test('woodland builders return matching metre-scale near and far rigs within bud
     assert.ok(near.span>0&&near.fit>0&&near.foot<0,key)
     assert.equal(near.anchors.feet.length,4,key)
     assert.ok(near.anchors.nose.every(Number.isFinite),key)
-    assert.ok(near.triangles<=40000,`${key} near: ${near.triangles} triangles`)
+    assert.ok(near.triangles>=20000&&near.triangles<=36000,`${key} near: ${near.triangles} triangles`)
     assert.ok(far.triangles<=2000,`${key} far: ${far.triangles} triangles`)
+    assert.deepEqual(near.anchors,far.anchors,`${key} near/far anchors`)
+    assert.equal(near.span,far.span,`${key} span`)
+    assert.equal(near.fit,far.fit,`${key} fit`)
+    assert.equal(near.foot,far.foot,`${key} foot`)
     assert.deepEqual(near.parts.map(p=>p.part),far.parts.map(p=>p.part),`${key} LOD parts`)
     for(let i=0;i<near.parts.length;i++) assert.ok(near.parts[i].pivot.distanceTo(far.parts[i].pivot)<1e-9,`${key}/${near.parts[i].part} pivot`)
     const points=new Vector3()
@@ -36,6 +41,30 @@ test('woodland builders return matching metre-scale near and far rigs within bud
     points.subVectors(box.max,box.min)
     assert.ok(points.x>.12&&points.y>.08&&points.z>.03,`${key} dimensions ${points.toArray()}`)
   }
+  assert.ok(makeModel('leveret').span<makeModel('brown-hare').span,'leveret is smaller than adult hare')
+  assert.ok(makeModel('rabbit-kit').span<makeModel('wild-rabbit').span,'kit is smaller than adult rabbit')
+  assert.ok(makeModel('mountain-hare').span<makeModel('brown-hare').span,'mountain hare keeps its smaller alpine scale')
+})
+
+test('woodland actions, stride controls and nose contact anchors work for the whole family',()=>{
+  assert.deepEqual(woodlandGaits('hedgehog'),['walk','forage','idle','curl'])
+  for(const key of keys.filter(key=>key!=='hedgehog'))
+    assert.deepEqual(woodlandGaits(key),['bound','forage','alert','run','idle'],key)
+  for(const key of keys){
+    const model=makeModel(key),sample=makeWoodland({model,activity:'idle',phase:.37})
+    const frame={seconds:.84,gait:key==='hedgehog'?'walk':'bound',lookDown:.38,lookYaw:.21}
+    const full=sample({...frame,strideWeight:.72})
+    const fullSkin=full.skin.map(matrix=>matrix.toArray())
+    assert.equal(full.skin.length,34,key)
+    assert.ok(full.skin.every(matrix=>matrix.elements.every(Number.isFinite)&&matrix.determinant()>0),key)
+    const nose=new Vector3().fromArray(model.anchors.nose).applyMatrix4(full.skin[9])
+    assert.ok(nose.toArray().every(Number.isFinite),key+' hunter contact anchor')
+    const still=sample({...frame,strideWeight:0})
+    const stillSkin=still.skin.map(matrix=>matrix.toArray())
+    assert.ok(fullSkin.some((matrix,i)=>matrix.some((value,j)=>value!==stillSkin[i][j])),key+' strideWeight')
+  }
+  const curl=makeWoodland({model:makeModel('hedgehog'),activity:'curl',phase:.31})
+  assert.ok(['curled','uncurling'].includes(curl({seconds:1.2}).state),'hedgehog curls and releases')
 })
 
 test('woodland sampler is deterministic and respects stopped, moving, sloped and inverted paths',()=>{
@@ -84,5 +113,52 @@ test('bounding animals hold their paws through a wrap on a moving host path',()=
       }
     }
     assert.ok(contacts>347,key)
+  }
+})
+
+test('the rabbit rolls over the same toe print and loads the ankle before a paired push-off',()=>{
+  const model=makeModel('wild-rabbit')
+  const row=model.anchors.legs[2].map(a=>new Vector3(...a))
+  const sample=makeWoodland({model,activity:'bound'})
+  const start=new Vector3()
+  let shallow=180,released=0,loaded=0,slip=0
+  for(let i=0;i<101;i++){
+    const u=i/100,q=.716+.461*u
+    const pose=sample({seconds:(q+.217+.0865)*.587+.411,stridePhase:q})
+    const [knee,heel,pad]=row.slice(1,4).map((w,j)=>w.clone().applyMatrix4(pose.skin[27+j]))
+    const angle=Math.atan2(heel.y-pad.y,pad.x-heel.x)*180/Math.PI
+    if(i===0)start.copy(pose.paws[2].toe)
+    slip=Math.max(slip,start.distanceTo(pose.paws[2].toe))
+    if(i>0&&i<100)assert.ok(pose.paws[2].toeDown&&pose.paws[3].toeDown)
+    if(i===38)loaded=knee.sub(heel).angleTo(pad.sub(heel))*180/Math.PI
+    if(i===100)released=angle
+    shallow=Math.min(shallow,angle)
+  }
+  assert.ok(slip<1e-7,'toe moved '+slip+' m')
+  assert.ok(shallow>12&&shallow<23,'loaded foot '+shallow)
+  assert.ok(loaded>51&&loaded<83,'ankle at 38% stance '+loaded)
+  assert.ok(released>110&&released<135,'foot at toe-off '+released)
+})
+
+test('the hind chain does not invert at full reach or at the end of recovery',()=>{
+  for(const key of keys.filter(k=>k!=='hedgehog')){
+    const model=makeModel(key),height=-model.foot
+    for(const activity of ['bound','run']){
+      const sample=makeWoodland({model,activity}),rate=360
+      const x=new Vector3(),v=new Vector3()
+      for(const leg of [2,3]){
+        const bind=new Vector3(...model.anchors.legs[leg][1])
+        const last=new Vector3(),previous=new Vector3()
+        for(let i=0;i<=rate*1.6;i++){
+          const pose=sample({seconds:i/rate})
+          x.copy(bind).applyMatrix4(pose.skin[19+4*leg])
+          x.y+=pose.position.y
+          v.subVectors(x,last).multiplyScalar(rate/height)
+          if(i>1)assert.ok(v.distanceTo(previous)<13,key+' '+activity+' knee at '+i/rate)
+          last.copy(x)
+          previous.copy(v)
+        }
+      }
+    }
   }
 })

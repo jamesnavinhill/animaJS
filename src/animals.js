@@ -5,14 +5,47 @@ export const animalPacks = Object.freeze({
   litter: 'Soil & leaf litter', mammals: 'Small mammals', amphibians: 'Frogs & salamanders',
   hedges: 'Garden birds', farmland: 'Farmland birds', treetops: 'Woodland birds',
   streets: 'Town birds', raptors: 'Raptors & owls', riverside: 'River birds', waterbirds: 'Swimming birds',
-  twilight: 'Midges & bat', freshwater: 'Freshwater fish', gastropods: 'Snails & slugs',
+  twilight: 'Twilight flight', freshwater: 'Freshwater fish', gastropods: 'Snails & slugs',
   carnivores: 'Cat & fox', woodlandEdge: 'Woodland mammals', reptiles: 'Lizards & snakes',
+  deer: 'Deer & fawns',
+  boars: 'Wild boar family',
+  highlands: 'Mountains & northern forests',
+  mustelids: 'Badger, otter & martens',
+  predators: 'Forest carnivores',
+  burrows: 'Hares & burrowers',
+  riverbank: 'River mammals',
+  gamebirds: 'Pheasants & grouse',
+  equines: 'Horses & donkey',
+  cattle: 'Cattle & buffalo',
+  flock: 'Sheep, goats & camelids',
+  farmyard: 'Pigs & rabbits',
+  companions: 'Dogs & kitten',
+  cats: 'Pedigree cats',
+  poultry: 'Chickens & farm birds',
 })
 
 // Length and open span in cm are art targets for this model, and the beat
 // rate is deliberately slowed for display. A profile describes the planform
 // and flight style. Habitat packs are loading choices, not occurrence maps.
 const birds={
+  poultry:[
+    ['rooster','Rooster','Gallus gallus domesticus',70,93,'poultry',3.9],
+    ['hen','Laying hen','Gallus gallus domesticus',47,74,'poultry',4.7],
+    ['chick','Chicken hatchling','Gallus gallus domesticus',16,24,'poultry',7],
+    ['turkey','Domestic turkey','Meleagris gallopavo',112,145,'poultry',2.8],
+    ['guinea-fowl','Helmeted guineafowl','Numida meleagris',55,72,'poultry',4.1],
+    ['domestic-duck','Pekin duck','Anas platyrhynchos domesticus',52,82,'duck',4.5],
+    ['domestic-goose','Farm goose','Anser anser domesticus',86,155,'goose',3.1],
+  ],
+  gamebirds:[
+    ['pheasant-hen','Pheasant hen','Phasianus colchicus',58,78,'gamebird',4.45],
+    ['grey-partridge','Grey partridge','Perdix perdix',31,48,'gamebird',5.6],
+    ['common-quail','Common quail','Coturnix coturnix',18,34,'gamebird',7.2],
+    ['capercaillie','Western capercaillie','Tetrao urogallus',90,125,'gamebird',2.7],
+    ['black-grouse','Black grouse','Lyrurus tetrix',52,74,'gamebird',4],
+    ['hazel-grouse','Hazel grouse','Tetrastes bonasia',36,54,'gamebird',5.3],
+    ['rock-ptarmigan','Rock ptarmigan','Lagopus muta',35,55,'gamebird',4.8],
+  ],
   hedges:[
     ['robin','European robin','Erithacus rubecula',14,21,'round',6.9],
     ['blackbird','Common blackbird','Turdus merula',25,37,'thrush',5.38],
@@ -99,8 +132,9 @@ entries.push(
   {key:'alpine-salamander',name:'Alpine salamander',latin:'Salamandra atra',kind:'amphibian',pack:'amphibians',motion:'crawl'},
 )
 for(const [pack,rows] of Object.entries(birds)) for(const [key,name,latin,length,span,profile,beat] of rows) {
-  const habitat=pack==='waterbirds'?'swim':pack==='riverside'&&['stork','crane','heron'].includes(profile)?'wade':
-    ['pheasant','lark','pigeon','crow','wagtail','gull'].includes(profile)?'ground':'perch'
+  const habitat=pack==='waterbirds'||pack==='poultry'&&profile!=='poultry'?'swim':
+    pack==='riverside'&&['stork','crane','heron'].includes(profile)?'wade':
+    ['poultry','gamebird','pheasant','lark','pigeon','crow','wagtail','gull'].includes(profile)?'ground':'perch'
   const preferred=pack==='raptors'&&profile!=='owl'||['swallow','martin','swift','gull','tern','crane','stork','cormorant'].includes(profile)
   entries.push({key,name,latin,pack,kind:'bird',motion:'bird',length:length*0.01,span:span*0.01,
     profile,beat,habitat,activity:preferred?'flight':habitat})
@@ -134,6 +168,7 @@ for (const [pack, kind, animals] of [
   ['twilight','insect',[
     ['common-mosquito','Common house mosquito','Culex pipiens','swarm'],
     ['common-midge','Plumed midge','Chironomus plumosus','swarm'],
+    ['lesser-glow-worm','Lesser glow-worm','Lamprohiza splendidula','signal'],
   ]],
   ['twilight','mammal',[
     ['common-pipistrelle','Common pipistrelle','Pipistrellus pipistrellus','hawking'],
@@ -141,6 +176,109 @@ for (const [pack, kind, animals] of [
   ['freshwater','fish',[
     ['roach','Common roach','Rutilus rutilus','school'],
     ['stickleback','Three-spined stickleback','Gasterosteus aculeatus','school'],
+  ]],
+  ['deer','mammal',[
+    ['red-deer','Red deer stag','Cervus elaphus','hoof'],
+    ['red-hind','Red deer hind','Cervus elaphus','hoof'],
+    ['red-deer-calf','Red deer calf','Cervus elaphus','hoof'],
+    ['roe-deer','Roe deer buck','Capreolus capreolus','hoof'],
+    ['roe-doe','Roe deer doe','Capreolus capreolus','hoof'],
+    ['roe-fawn','Roe deer fawn','Capreolus capreolus','hoof'],
+    ['fallow-deer','Fallow deer buck','Dama dama','hoof'],
+    ['fallow-doe','Fallow deer doe','Dama dama','hoof'],
+    ['sika-deer','Sika deer','Cervus nippon','hoof'],
+  ]],
+  ['boars','mammal',[
+    ['wild-boar','Wild boar','Sus scrofa','hoof'],
+    ['wild-sow','Wild boar sow','Sus scrofa','hoof'],
+    ['boar-piglet','Wild boar piglet','Sus scrofa','hoof'],
+  ]],
+  ['highlands','mammal',[
+    ['chamois','Alpine chamois','Rupicapra rupicapra','hoof'],
+    ['alpine-ibex','Alpine ibex','Capra ibex','hoof'],
+    ['mouflon','European mouflon','Ovis gmelini musimon','hoof'],
+    ['european-bison','European bison','Bison bonasus','hoof'],
+    ['eurasian-elk','Eurasian elk','Alces alces','hoof'],
+    ['reindeer','Reindeer','Rangifer tarandus','hoof'],
+  ]],
+  ['mustelids','mammal',[
+    ['badger','European badger','Meles meles','prowl'],
+    ['pine-marten','European pine marten','Martes martes','prowl'],
+    ['stone-marten','Stone marten','Martes foina','prowl'],
+    ['polecat','European polecat','Mustela putorius','prowl'],
+    ['stoat','Stoat','Mustela erminea','prowl'],
+    ['least-weasel','Least weasel','Mustela nivalis','prowl'],
+    ['otter','Eurasian otter','Lutra lutra','prowl'],
+  ]],
+  ['predators','mammal',[
+    ['wolf','Grey wolf','Canis lupus','stride'],
+    ['lynx','Eurasian lynx','Lynx lynx','stride'],
+    ['wildcat','European wildcat','Felis silvestris','stride'],
+    ['brown-bear','Brown bear','Ursus arctos','stride'],
+    ['raccoon','Raccoon','Procyon lotor','stride'],
+    ['raccoon-dog','Raccoon dog','Nyctereutes procyonoides','stride'],
+    ['golden-jackal','Golden jackal','Canis aureus','stride'],
+  ]],
+  ['burrows','mammal',[
+    ['leveret','Brown hare leveret','Lepus europaeus','bound'],
+    ['rabbit-kit','Wild rabbit kit','Oryctolagus cuniculus','bound'],
+    ['mountain-hare','Mountain hare','Lepus timidus','bound'],
+    ['alpine-marmot','Alpine marmot','Marmota marmota','amble'],
+    ['european-hamster','European hamster','Cricetus cricetus','amble'],
+    ['european-ground-squirrel','European ground squirrel','Spermophilus citellus','amble'],
+  ]],
+  ['riverbank','mammal',[
+    ['eurasian-beaver','Eurasian beaver','Castor fiber','paddle'],
+    ['coypu','Coypu','Myocastor coypus','paddle'],
+    ['muskrat','Muskrat','Ondatra zibethicus','paddle'],
+    ['water-vole','European water vole','Arvicola amphibius','paddle'],
+  ]],
+  ['equines','mammal',[
+    ['horse','Bay horse','Equus caballus','hoof'],
+    ['grey-horse','Dapple grey horse','Equus caballus','hoof'],
+    ['draft-horse','South German Coldblood','Equus caballus','hoof'],
+    ['pony','Shetland pony','Equus caballus','hoof'],
+    ['foal','Foal','Equus caballus','hoof'],
+    ['donkey','Donkey','Equus asinus','hoof'],
+  ]],
+  ['cattle','mammal',[
+    ['cow','Holstein cow','Bos taurus','hoof'],
+    ['simmental-cow','Fleckvieh cow','Bos taurus','hoof'],
+    ['highland-cow','Highland cow','Bos taurus','hoof'],
+    ['bull','Cattle bull','Bos taurus','hoof'],
+    ['calf','Dairy calf','Bos taurus','hoof'],
+    ['water-buffalo','Water buffalo','Bubalus bubalis','hoof'],
+  ]],
+  ['flock','mammal',[
+    ['sheep','Ewe','Ovis aries','hoof'],
+    ['ram','Farm ram','Ovis aries','hoof'],
+    ['lamb','Lamb','Ovis aries','hoof'],
+    ['goat','Dairy goat','Capra hircus','hoof'],
+    ['billy-goat','Billy goat','Capra hircus','hoof'],
+    ['goat-kid','Goat kid','Capra hircus','hoof'],
+    ['alpaca','Alpaca','Vicugna pacos','hoof'],
+    ['llama','Llama','Lama glama','hoof'],
+  ]],
+  ['farmyard','mammal',[
+    ['pig','Domestic pig','Sus scrofa domesticus','hoof'],
+    ['saddleback-pig','Swabian-Hall pig','Sus scrofa domesticus','hoof'],
+    ['piglet','Piglet','Sus scrofa domesticus','hoof'],
+    ['domestic-rabbit','Domestic rabbit','Oryctolagus cuniculus','bound'],
+    ['lop-rabbit','Lop rabbit','Oryctolagus cuniculus','bound'],
+  ]],
+  ['companions','mammal',[
+    ['border-collie','Border collie','Canis lupus familiaris','stride'],
+    ['shepherd-dog','German shepherd','Canis lupus familiaris','stride'],
+    ['dachshund','Dachshund','Canis lupus familiaris','stride'],
+    ['kitten','Farm kitten','Felis catus','stride'],
+  ]],
+  ['cats','mammal',[
+    ['persian-cat','Blue Persian','Felis catus','stride'],
+    ['persian-kitten','Persian kitten','Felis catus','stride'],
+    ['norwegian-forest-cat','Norwegian Forest Cat','Felis catus','stride'],
+    ['norwegian-forest-kitten','Norwegian Forest kitten','Felis catus','stride'],
+    ['siamese-cat','Seal point Siamese','Felis catus','stride'],
+    ['siamese-kitten','Siamese kitten','Felis catus','stride'],
   ]],
 ]) for(const [key,name,latin,motion] of animals) entries.push({key,name,latin,kind,pack,motion})
 export const animalSpecies=Object.freeze(Object.fromEntries(entries.map(e=>[e.key,Object.freeze(e)])))

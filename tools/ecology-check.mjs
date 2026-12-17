@@ -216,7 +216,7 @@ async function runBackend(browser, url, backend) {
       frozenFrame, selected: 'common-frog' })
 
     // Exercise every interactive field-study button.
-    const demos = ['kestrel', 'glow-worm', 'common-frog', 'earthworm']
+    const demos = ['kestrel', 'lesser-glow-worm', 'common-frog', 'earthworm']
     for (const species of demos) {
       if (!await page.locator('#panel').isVisible()) await page.locator('#settings').click()
       await page.locator(`#studies [data-demo="${species}"]`).click()

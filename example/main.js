@@ -1,9 +1,9 @@
-import { makeStudy, labels, core, crepuscular } from './scene.js'
+import { makeStudy, labels, core, crepuscular, availableSculpts, sculptSource } from './scene.js'
 import { animalPacks as packs, animalSpecies as speciesIndex, regionalAnimalKeys } from '../src/animals.js'
 import { clamp } from '../src/frame.js'
 import { biomes, selectAnimals } from '../src/ecology.js'
 import { hunting, fieldSite, preferredSite } from './sites.js'
-import { carnivoreActions } from '../src/carnivores.js'
+import {actions,activities,activityLabel} from './activities.js'
 import { voleHunters } from '../src/hunt.js'
 
 const $ = id => document.getElementById(id)
@@ -22,18 +22,20 @@ const states = {
   dive: 'Swimming', search: 'Searching', jump: 'Jumping', glow: 'Pulsing', scurry: 'Running', dart: 'Darting',
 }
 const settings = {
-  species: Object.hasOwn(labels, params.get('species')) ? params.get('species') : 'bumblebee',
+  species: Object.hasOwn(labels, params.get('species')) ? params.get('species') :
+    params.get('sculpt')==='1'&&availableSculpts.length?'domestic-cat':'bumblebee',
+  sculpt:availableSculpts.length>0&&params.get('sculpt')==='1',
   world: params.get('world') === 'globe' ? 'globe' : 'plane',
   camera: ['two', 'wide', 'back', 'ride'].includes(params.get('camera')) ? params.get('camera') : 'macro',
   backend: params.get('backend') === 'gpu' ? 'gpu' : 'gl',
   seed: Math.trunc(numeric('seed', 1982, 0, 4294967295)), tilt: numeric('tilt', -38, -180, 180),
-  hour: Number(choice('hour', ['9', '14', '19', '23'], params.get('species')==='glow-worm'?'23':
+  hour: Number(choice('hour', ['9', '14', '19', '23'], params.get('species')?.endsWith('glow-worm')?'23':
     crepuscular(params.get('species')) ? '19' : '14')),
   wind: numeric('wind', 1, 0, 4), season: choice('season', ['spring', 'summer', 'autumn', 'winter'], 'summer'),
   weather: choice('weather', ['sun', 'cloud', 'rain'], 'sun'), flower: params.get('flower') !== '0',
   visible: params.get('visible') !== '0', contacts: params.get('contacts') === '1', studio: params.get('studio') === '1',
   clean: params.has('clean'), bench: params.has('bench'), yaw: numeric('yaw', 0, -10000, 10000),
-  activity:choice('activity',speciesIndex[params.get('species')]?.pack==='carnivores'?carnivoreActions:voleHunters.includes(params.get('species'))?['rest','flight','flock','hunt']:['rest','flight','flock'],''),
+  activity:choice('activity',activities(params.get('species')),''),
   detail:choice('detail',['auto','close','standard','far'],'auto'),
   biome:choice('biome',Object.keys(biomes),params.get('activity')==='hunt'?'meadow':''),
   moisture:choice('moisture',['0.2','0.8'],'auto'),cover:choice('cover',['0.25','0.88'],'auto'),
@@ -68,14 +70,19 @@ async function start() {
   const fps = params.get('fps') === '30' ? 30 : 60
   const number = n => n.toLocaleString('en-US')
   const speciesKeys = Object.keys(labels)
-  let localKeys=[]
+  let localKeys=[],sequence=speciesKeys,cursor=null
+  if(settings.sculpt&&availableSculpts.includes(settings.species))sequence=availableSculpts
+  const browse=$('browse'),back=$('prevAnimal'),forward=$('nextAnimal')
   for(const [id,title] of Object.entries(biomes)) $('biome').add(new Option(title,id))
   const rows = Math.ceil(speciesKeys.length / 7)
   $('more').querySelector('span').textContent=speciesKeys.length
-  const categories={regional:key=>regionalAnimalKeys.includes(key),birds:key=>speciesIndex[key].kind==='bird',
+  const categories={sculpts:key=>availableSculpts.includes(key),regional:key=>regionalAnimalKeys.includes(key),birds:key=>speciesIndex[key].kind==='bird',
+    farm:key=>['equines','cattle','flock','farmyard','companions','poultry','cats'].includes(speciesIndex[key].pack)||key==='domestic-cat',
     nearby:key=>localKeys.includes(key),'all-mammals':key=>speciesIndex[key].kind==='mammal',
     invertebrates:key=>['insect','annelid','mollusc'].includes(speciesIndex[key].kind)}
   let captionKey = null, loading = false, selection = 0
+  if(availableSculpts.length)
+    $('packs').add(new Option('Textured sculpts · '+availableSculpts.length,'sculpts'),2)
   for (const [k, label] of Object.entries(packs)) {
     if (speciesKeys.some(key => speciesIndex[key].pack === k)) $('packs').add(new Option(label, k))
   }
@@ -83,19 +90,46 @@ async function start() {
     const b = document.createElement('button')
     b.dataset.species = key
     const [name, latin] = labels[key]
-    const col = i % 7, row = Math.floor(i / 7)
     b.innerHTML = '<i aria-hidden="true"></i><div>' + name + '<em>' + latin + '</em></div>'
-    b.firstElementChild.style.backgroundPosition = (col / 6 * 100) + '% ' + (row / (rows - 1) * 100) + '%'
-    b.firstElementChild.style.backgroundSize = '700% ' + (rows * 100) + '%'
+    thumbnail(b, i, 7, rows)
     $('catalogList').append(b)
   }
+  function thumbnail(button, index, columns, rows, url) {
+    const icon = button.firstElementChild
+    icon.style.backgroundImage = url ? 'url("' + url + '")' : ''
+    icon.style.backgroundPosition = (index % columns / (columns-1) * 100) + '% ' +
+      (Math.floor(index / columns) / Math.max(1,rows-1) * 100) + '%'
+    icon.style.backgroundSize = columns * 100 + '% ' + rows * 100 + '%'
+  }
+  // One small optional atlas. A search never downloads a model.
+  let sculptGallery = false
   function filter() {
     const q = $('search').value.trim().toLowerCase(), pack = $('packs').value
+    if (sculptGallery !== (pack === 'sculpts')) {
+      sculptGallery = pack === 'sculpts'
+      const url = sculptGallery ? new URL('atlas.webp',sculptSource) : null
+      // Match the reading, tab and arrow order, including filtered results.
+      const list = $('catalogList')
+      const byKey = new Map(Array.from(list.children, b => [b.dataset.species,b]))
+      if (sculptGallery) {
+        for (const [i,key] of availableSculpts.entries()) {
+          const card = byKey.get(key)
+          thumbnail(card,i,4,Math.ceil(availableSculpts.length/4),url)
+          list.append(card)
+        }
+      } else {
+        for (const [i,key] of speciesKeys.entries()) {
+          const card = byKey.get(key)
+          if (availableSculpts.includes(key)) thumbnail(card,i,7,rows)
+          list.append(card)
+        }
+      }
+    }
     let matches = 0
     for (const item of $('catalogList').children) {
       const { species } = item.dataset
       item.hidden = !!((categories[pack] ? !categories[pack](species) : pack && speciesIndex[species].pack !== pack) ||
-        (q && !(species + ' ' + labels[species].join(' ')).toLowerCase().includes(q)))
+        (q && !(species + ' ' + labels[species].join(' ') + (species.endsWith('glow-worm')?' firefly':'')).toLowerCase().includes(q)))
       if (!item.hidden) matches++
     }
     $('empty').hidden = matches > 0
@@ -119,15 +153,45 @@ async function start() {
     $('title').textContent = name
     $('title').classList.toggle('long-name', name.length > 17)
     $('latin').textContent = latin
-    $('counter').textContent = String(speciesKeys.indexOf(species) + 1).padStart(2, '0') + ' / ' + speciesKeys.length
+    neighbours(species)
     const entry=speciesIndex[species]
     setTabs('species','filter',entry.kind==='bird'?'birds':entry.kind==='mammal'?'all-mammals':entry.kind==='reptile'?'reptiles':
       entry.kind==='amphibian'?'amphibians':entry.kind==='fish'?'freshwater':'invertebrates')
     setTabs('catalogList', 'species', species)
   }
+  // Keep the order of the last gallery selection, including a search.
+  // Cancelling a search leaves the previous sequence intact.
+  function neighbours(key) {
+    if(!sequence.includes(key))sequence=speciesKeys
+    const n=sequence.length,i=sequence.indexOf(key)
+    $('counter').textContent=String(i+1).padStart(2,'0')+' / '+n
+    for(const [button,offset,verb] of [[back,-1,'Previous'],[forward,1,'Next']]){
+      const other=sequence[(i+offset+n)%n],name=labels[other][0]
+      button.querySelector('span').textContent=name
+      button.setAttribute('aria-label',verb+' animal, '+name)
+    }
+  }
+  function browseTo(direction) {
+    if($('catalog').open)return
+    const from=cursor??(settings.camera==='ride'?study.info.subject:settings.species)
+    const i=sequence.indexOf(from)
+    const key=sequence[(Math.max(0,i)+direction+sequence.length)%sequence.length]
+    const entry=speciesIndex[key],motion=settings.activity
+    const keep=(actions(key).length||entry.kind==='bird')&&activities(key).includes(motion)&&motion!=='hunt'
+    const patch={species:key,visible:true,activity:keep?motion:'',camera:settings.camera==='ride'?'macro':settings.camera}
+    if(settings.biome&&!localKeys.includes(key))patch.biome=''
+    if(settings.camera==='macro')Object.assign(patch,{yaw:settings.yaw,elevation:settings.elevation,zoom:settings.zoom})
+    change(patch)
+  }
+  back.onclick=()=>browseTo(-1)
+  forward.onclick=()=>browseTo(1)
   function controls() {
     const { species, world, camera } = settings
     $('detail').value=settings.detail
+    $('sculptRow').hidden=!availableSculpts.includes(species)
+    $('sculpt').checked=settings.sculpt
+    $('compare').hidden=$('sculptRow').hidden
+    $('compare').setAttribute('aria-pressed',String(settings.sculpt))
     caption(species)
     setTabs('worlds', 'world', world)
     setTabs('cameras', 'camera', camera)
@@ -135,12 +199,24 @@ async function start() {
     icon('visible', settings.visible ? 'eye' : 'hide', settings.visible ? 'Hide animals' : 'Show animals')
     const entry=speciesIndex[species]
     const destination=({kestrel:'kestrel',buzzard:'kestrel','barn-owl':'kestrel','domestic-cat':'cat','red-fox':'fox',
-      'common-vole':'nest','barn-swallow':'swallow','common-pipistrelle':'dusk',hedgehog:'night','glow-worm':'night'})[species]??
+      'common-vole':'nest','barn-swallow':'swallow','common-pipistrelle':'dusk',hedgehog:'night','glow-worm':'night','lesser-glow-worm':'night',
+      'roe-deer':'wolf','roe-doe':'wolf','roe-fawn':'wolf',otter:'otter',chamois:'ridge','alpine-ibex':'ridge',
+      'alpine-marmot':'ridge',pheasant:'flush','domestic-duck':'lodge','domestic-goose':'lodge'})[species]??
+      ({deer:'deer',boars:'boar',highlands:'ridge',predators:'wolf',mustelids:'sett',gamebirds:'flush',riverbank:'lodge',
+        equines:'stable',flock:'pasture',cattle:'pasture',poultry:'yard',companions:'kittens',cats:'kittens',farmyard:'yard'})[entry.pack]??
       ({amphibian:'frog',fish:'stream',reptile:'bask',mollusc:'night'})[entry.kind]??'rain'
-    $('fieldLink').href='?living='+destination+'&backend='+settings.backend
-    $('gaits').hidden=entry.pack!=='carnivores'
-    if (entry.pack==='carnivores') $('gait').value=settings.activity||'walk'
-    $('activities').hidden=entry.kind!=='bird'
+    $('fieldLink').href='?living='+destination+'&backend='+settings.backend+(settings.sculpt?'&sculpt=1':'')
+    const available=actions(species)
+    const menu=$('gait')
+    $('gaits').hidden=!available.length
+    if(available.length) {
+      if(menu.dataset.animal!==species){
+        menu.replaceChildren(...available.map(key=>new Option(activityLabel(key),key)))
+        menu.dataset.animal=species
+      }
+      menu.value=available.includes(settings.activity)?settings.activity:available[0]
+    }
+    $('activities').hidden=entry.kind!=='bird'||available.length>0
     $('hunt').hidden=!voleHunters.includes(species)
     viewer.classList.toggle('hunting',!$('hunt').hidden)
     if (entry.kind==='bird') {
@@ -209,23 +285,32 @@ async function start() {
   function change(patch = {}) {
     const requested=patch.species??settings.species
     const needsHunt=voleHunters.includes(requested)&&patch.activity==='hunt'
-    if (patch.species||needsHunt) {
+    const sculpt=patch.sculpt??settings.sculpt
+    if (patch.species||needsHunt||'sculpt' in patch) {
       const token = ++selection
-      if (!study.groups[requested]||needsHunt&&!study.groups['common-vole']) {
+      cursor=requested
+      if (!study.ready(requested,sculpt)||needsHunt&&!study.groups['common-vole']) {
         loading = true
         $('loading').textContent = 'Loading ' + labels[requested][0].toLowerCase() + '…'
         $('loading').hidden = false
-        return study.ensure(requested,needsHunt).then(() => {
+        return study.ensure(requested,needsHunt,()=>selection===token,sculpt).then(() => {
           if (selection === token) return change(patch)
         }).catch(error => {
+          if (selection!==token)return
+          if(error.sculptUnavailable){
+            console.warn('Sculpt unavailable, using the base collection.',error)
+            return change({...patch,sculpt:false})
+          }
           if (selection === token) {
             loading = false
+            cursor=null
             $('loading').textContent = 'Unable to load this collection. Select another animal to retry.'
           }
           console.error(error)
         })
       }
       loading = false
+      cursor=null
       $('loading').hidden = true
     }
     if ('species' in patch && !('activity' in patch) && settings.species!==patch.species) settings.activity=''
@@ -234,16 +319,26 @@ async function start() {
       settings.zoom = 1
     }
     if ('species' in patch && !('hour' in patch)&&!settings.biome) {
-      if (crepuscular(patch.species) && settings.hour < 18) settings.hour = patch.species==='glow-worm'?23:19
+      if (crepuscular(patch.species) && settings.hour < 18) settings.hour = patch.species.endsWith('glow-worm')?23:19
       if (crepuscular(settings.species) && !crepuscular(patch.species) && settings.hour >= 19) settings.hour = 14
     }
     Object.assign(settings, patch)
     if (hunting(settings)&&!settings.biome) {
-      if('biome' in patch) settings.activity='flight'
+      if('biome' in patch) settings.activity=speciesIndex[settings.species].kind==='bird'?'flight':'walk'
       else settings.biome='meadow'
     }
     if (settings.world !== 'globe' && settings.camera === 'back') settings.camera = 'wide'
     controls()
+    if(('species' in patch||'activity' in patch||'sculpt' in patch)&&/^https?:$/.test(location.protocol)){
+      const link=new URL(location.href)
+      link.searchParams.delete('catalog')
+      link.searchParams.set('species',settings.species)
+      if(settings.activity)link.searchParams.set('activity',settings.activity)
+      else link.searchParams.delete('activity')
+      if(settings.sculpt)link.searchParams.set('sculpt','1')
+      else link.searchParams.delete('sculpt')
+      if(link.href!==location.href)history.replaceState(null,'',link)
+    }
     dirty = true
     queue()
   }
@@ -273,8 +368,14 @@ async function start() {
         return
       }
       if (attr === 'species' && (id === 'catalogList' || settings.camera === 'ride')) {
-        if (id === 'catalogList') $('catalog').close()
-        change({ species: v, camera: 'macro', visible: true })
+        if (id === 'catalogList') {
+          const keys=Array.from($('catalogList').querySelectorAll('button:not([hidden])'),el=>el.dataset.species)
+          sequence=keys.length>1?keys:sculptGallery?availableSculpts:speciesKeys
+          captionKey=null
+          $('catalog').close()
+        }
+        const sculpt=id==='catalogList'?sculptGallery:settings.sculpt
+        change({ species: v, camera: 'macro', visible: true, sculpt })
       } else change({ [attr]: v })
     }
   }
@@ -283,13 +384,23 @@ async function start() {
       : ['wind', 'tilt', 'hour'].includes(id) ? Number(e.target.value) : e.target.value })
   }
   $('visible').onclick = () => change({ visible: !settings.visible })
-  for(const key of carnivoreActions) $('gait').add(new Option(key[0].toUpperCase()+key.slice(1),key))
   function nextGait(direction) {
-    const n=carnivoreActions.length
+    const list=actions(settings.species)
+    const n=list.length
+    if(!n) {
+      if(!direction||speciesIndex[settings.species].kind!=='bird')return
+      const current=settings.activity||speciesIndex[settings.species].activity
+      const group=['rest','flight','flock'],index=Math.max(0,group.indexOf(current))
+      seconds=last=next=0
+      change({activity:group[(index+direction+group.length)%group.length]})
+      return
+    }
     const to=($('gait').selectedIndex+direction+n)%n
     seconds=last=next=0
-    change({activity:carnivoreActions[to]})
+    change({activity:list[to],yaw:settings.yaw,elevation:settings.elevation,zoom:settings.zoom})
   }
+  $('sculpt').onchange=()=>change({sculpt:$('sculpt').checked})
+  $('compare').onclick=()=>change({sculpt:!settings.sculpt})
   $('detail').onchange=()=>change({detail:$('detail').value})
   $('prevGait').onclick=()=>nextGait(-1)
   $('nextGait').onclick=()=>nextGait(1)
@@ -309,7 +420,7 @@ async function start() {
     $('catalogList').querySelector('[aria-pressed=true]:not([hidden])')?.scrollIntoView({ block: 'nearest' })
     if (innerWidth > 640) $('search').focus({ preventScroll: true })
   }
-  $('more').onclick=()=>openCatalog()
+  $('more').onclick=()=>openCatalog(settings.sculpt&&availableSculpts.includes(settings.species)?'sculpts':'')
   $('nearby').onclick=()=>openCatalog('nearby')
   $('studies').onclick=e=>{
     const species=e.target.closest('button')?.dataset.demo
@@ -350,7 +461,7 @@ async function start() {
     for (const key of ['world', 'camera', 'species', 'activity', 'detail', 'wind', 'tilt', 'season', 'weather', 'hour', 'yaw', 'elevation', 'zoom','biome','moisture','cover','nearWater']) {
       link.searchParams.set(key, settings[key])
     }
-    for (const key of ['flower', 'visible', 'contacts', 'studio','artificialLight']) link.searchParams.set(key, Number(settings[key]))
+    for (const key of ['flower', 'visible', 'contacts', 'studio','sculpt','artificialLight']) link.searchParams.set(key, Number(settings[key]))
     link.searchParams.set('t', seconds)
     if (playing) link.searchParams.delete('pause')
     else link.searchParams.set('pause', '1')
@@ -362,7 +473,7 @@ async function start() {
   $('speed').onclick = () => { speed = speed === 1 ? 0.5 : speed === 0.5 ? 0.25 : 1; change() }
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId)
-    pointer = [e.clientX, e.clientY, settings.yaw, settings.elevation]
+    pointer = [e.clientX, e.clientY, settings.yaw, settings.elevation, e.timeStamp]
   }
   canvas.onpointermove = e => {
     if (!pointer) return
@@ -371,19 +482,48 @@ async function start() {
     dirty = true
     queue()
   }
+  // A short touch flick changes animal. A deliberate drag still orbits.
+  canvas.onpointerup=e=>{
+    if(!pointer||e.pointerType!=='touch')return
+    const dx=e.clientX-pointer[0],dy=e.clientY-pointer[1],dt=e.timeStamp-pointer[4]
+    if(dt<286&&Math.abs(dx)>Math.max(55,Math.abs(dy)*2.34,dt*.47)){
+      settings.yaw=pointer[2]
+      settings.elevation=pointer[3]
+      browseTo(dx<0?1:-1)
+    }
+  }
   canvas.onlostpointercapture = () => { pointer = null }
   canvas.ondblclick = () => change({ camera: settings.camera })
   canvas.onwheel = e => {
     e.preventDefault()
     if (settings.camera === 'two') return
-    const minZoom=({scuttle:.186,slither:.123,stride:.31,school:.306})[speciesIndex[settings.species].motion]??.46
+    const minZoom=({scuttle:.186,slither:.123,stride:.31,school:.306,hoof:.265,prowl:.26,bound:.32,amble:.325,paddle:.34})[speciesIndex[settings.species].motion]??.46
     settings.zoom = clamp(settings.zoom * Math.exp(e.deltaY * 0.001), minZoom, 2.45)
     dirty = true
     queue()
   }
   document.onkeydown = e => {
     if (e.key === 'Escape' && !$('panel').hidden) $('settings').click()
-    if (['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) return
+    if (e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,select,textarea,[contenteditable=true]'))return
+    if(!$('catalog').open){
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+        e.preventDefault()
+        browseTo(e.key==='ArrowRight'?1:-1)
+        return
+      }
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault()
+        nextGait(e.key==='ArrowDown'?1:-1)
+        return
+      }
+      if(e.key==='/'){e.preventDefault();openCatalog();return}
+      if(e.code==='KeyM'&&!e.repeat&&availableSculpts.includes(settings.species)){
+        e.preventDefault()
+        change({sculpt:!settings.sculpt})
+        return
+      }
+    }
+    if(e.target.tagName==='BUTTON')return
     if (e.code === 'Space') { e.preventDefault(); pause() }
     if (/^[1-8]$/.test(e.key)) {
       if ($('catalog').open) $('catalog').close()
@@ -401,6 +541,7 @@ async function start() {
   controls()
   frame(seconds)
   $('loading').hidden = true
+  browse.hidden=false
   canvas.dataset.backend = settings.backend
   if (params.has('catalog')) openCatalog($('packs').value)
   if(params.has('panel')) $('settings').click()

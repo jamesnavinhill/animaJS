@@ -1,4 +1,5 @@
 import { animalActivity } from './ecology.js'
+import { grow, pivotRadius, strideLength } from './wildlife-gaits.js'
 import { wildlifeProfiles } from './life-profiles.js'
 import { clamp, d2, distance, wrap, point, patchRecord, spatialIndex } from './wildlife-sites.js'
 export { wildlifeProfiles } from './life-profiles.js'
@@ -19,6 +20,7 @@ function unique(map,id) {
     throw new RangeError('Expected distinct ids')
 }
 const monthOf=site=>site.month??({spring:5,summer:7,autumn:9,winter:1})[site.season??'summer']
+const inBreedWindow=(month,from,to)=>from<=to?month>=from&&month<=to:month>=from||month<=to
 const bodyCover=a=>a.hidden||a.captor!=null
 const habitatAt=p=>p.submerged?-0.12:p.aloft||p.air&&p.kind!=='bird'&&p.escape==='flush'?p.air:0
 function newSeed(value) {
@@ -57,7 +59,7 @@ export function createWildlife(options={}) {
     if(!Number.isSafeInteger(n)||n<0) throw new RangeError('Invalid population target')
   }
   const random=newSeed(seed),actors=[],patches=[],events=[],byId=new Map(),places=new Map(),residents=new Map()
-  const grid=spatialIndex(),land=spatialIndex(2.6),calendar=new Map(),history=new WeakMap()
+  const grid=spatialIndex(),land=spatialIndex(2.6),calendar=new Map(),history=new WeakMap(),ancestry=new WeakMap()
   const stats={ticks:0,moves:0,decisions:0,neighbors:0,near:0,middle:0,far:0,hidden:0,births:0,arrivals:0,departures:0,catches:0}
   let clock=0,steps=0,remainder=0,serial=0,ordinal=0,patchID=0,lastRain=-Infinity,nextArrival=0
   let site={biome:'meadow',hour:14,season:'summer',weather:'sun',...options.site}
@@ -128,16 +130,21 @@ export function createWildlife(options={}) {
     if(actors.length>=limit) return null
     while(byId.has(serial+1)) serial++
     const {id=++serial,key,x=0,z=0,y=habitatAt(p),heading=random()*tau,hunger=0.19+0.38*random(),
-      energy=0.67+0.33*random(),age=1,sex=random()<0.5?'f':'m',home=null}=input
+      energy=0.67+0.33*random(),age=p.juvenile?0:1,home=null}=input
+    const generatedSex=input.sex===undefined?(random()<0.5?'f':'m'):undefined
+    const sex=input.sex===undefined?p.sex??generatedSex:input.sex
     unique(byId,id)
     if(!Number.isFinite(x+y+z+heading+hunger+energy+age)||age<0||hunger<0||hunger>1||energy<0||energy>1||
       !['f','m'].includes(sex)||x<minX||x>maxX||z<minZ||z>maxZ) throw new RangeError('Invalid wildlife actor')
-    const a={id,key,x,z,y,heading,hunger,energy,age,sex,home,phase:random()*tau,index:ordinal++,
-      vx:0,vy:0,vz:0,gx:x,gz:z,gy:y,baseX:x,baseZ:z,baseY:y,returnX:x,returnZ:z,returnY:y,
+    const phase=random()*tau
+    const a={id,key,x,z,y,heading,hunger,energy,age,sex,home,leader:input.leader,
+      leaderIndex:byId.get(input.leader)?.index,phase,stridePhase:phase/tau,index:ordinal++,
+      vx:0,vy:0,vz:0,turnRate:0,gx:x,gz:z,gy:y,baseX:x,baseZ:z,baseY:y,returnX:x,returnZ:z,returnY:y,
       state:'idle',since:clock,until:clock,calmAt:0,readyAt:clock,breedAt:0,starving:0,unfit:0,
       target:null,patch:null,carry:null,captor:null,mate:null,alarm:null,attack:null,hop:null,brood:null,hidden:false,
       senses:{prey:null,threat:null,same:null,mate:null,player:null},tier:'near',nextThink:clock,lastTick:steps,wake:true,
-      moving:0,distance:0,wing:0,bank:0,pitch:0,alert:0,scale:0.54+0.46*clamp(age),active:true,reason:null,removed:false,checked:clock,consumeAt:0}
+      moving:0,distance:0,wing:0,bank:0,pitch:0,alert:0,scale:1,rigScale:1,rigLength:1,grewFrom:null,active:true,reason:null,removed:false,checked:clock,consumeAt:0}
+    grow(a,p)
     const activity=status(a)
     a.active=activity.active
     a.reason=activity.reason
@@ -151,7 +158,8 @@ export function createWildlife(options={}) {
       a.state=p.kind==='bird'||p.kind==='mammal'?'sleep':'shelter'
       a.hidden=a.state==='shelter'||p.escape==='burrow'||a.y>0.08&&a.home==null
     }
-    history.set(a,{x,z,y,heading,distance:0,stamp:clock,span:0})
+    history.set(a,{x,z,y,heading,distance:0,stridePhase:a.stridePhase,stamp:clock,span:0})
+    if(a.leaderIndex!=null) ancestry.set(a,new Set([a.leaderIndex]))
     byId.set(id,a)
     actors.push(a)
     residents.set(key,(residents.get(key)??0)+1)
@@ -185,9 +193,12 @@ export function createWildlife(options={}) {
     if(a.mate!=null) separate(a)
     // A host may reuse an ID on the next spawn. A committed leap should
     // finish as a miss, never transfer the strike to the new occupant.
-    for(const hunter of actors) if(hunter.target===a.id) {
-      hunter.target=null
-      if(!hunter.attack) hunter.nextThink=clock
+    for(const hunter of actors) {
+      if(hunter.target===a.id) {
+        hunter.target=null
+        if(!hunter.attack) hunter.nextThink=clock
+      }
+      if(hunter.leaderIndex===a.index) {hunter.leader=undefined;hunter.leaderIndex=undefined}
     }
     if(a.carry!=null) releasePrey(a)
     if(a.captor!=null) {
@@ -233,6 +244,200 @@ export function createWildlife(options={}) {
     if(r2>p.vision**2*0.12&&face< -0.41*sqrt(r2)&&hypot(b.vx,b.vz)<0.51) return false
     return !canSee||canSee(a,b,clock)
   }
+  function groupRelated(a,b) {
+    const p=rules[a.key],q=rules[b.key]
+    if(a.leaderIndex===b.index||b.leaderIndex===a.index)return true
+    if(p.family&&(p.family===(q.family??b.key)||q.family===a.key)||
+      q.family&&(q.family===(p.family??a.key)||p.family===b.key)) return true
+    // Same-model pairs have always been eligible for mating. Social strength
+    // only controls whether they later follow one another while wandering.
+    if(a.key===b.key) return true
+    return p.mother===b.key||p.adultMale===b.key||p.adultFemale===b.key||
+      q.mother===a.key||q.adultMale===a.key||q.adultFemale===a.key
+  }
+  function relatedByParent(a,b) {
+    if(a.leaderIndex===b.index||b.leaderIndex===a.index)return true
+    const x=ancestry.get(a),y=ancestry.get(b)
+    if(x?.has(b.index)||y?.has(a.index))return true
+    if(x&&y)for(const id of x)if(y.has(id))return true
+    return false
+  }
+  function mateCompatible(a,b,p,q) {
+    if(a.sex===b.sex||relatedByParent(a,b)||p.sex&&a.sex!==p.sex||q.sex&&b.sex!==q.sex)return false
+    return p.family||q.family?!!p.family&&p.family===q.family:a.key===b.key
+  }
+  function personalGap(a,b,p=rules[a.key],q=rules[b.key]) {
+    // Side by side needs less room than nose to tail. Project a pair
+    // of body ellipses onto their line of centres for the avoidance pass.
+    const u=(p.clearance??0)*a.rigLength,v=(q.clearance??0)*b.rigLength
+    if(!u&&!v)return .045
+    const dx=b.x-a.x,dz=b.z-a.z,scale=1/max(.0001,hypot(dx,dz))
+    const fa=(dx*cos(a.heading)+dz*sin(a.heading))*scale
+    const fb=(dx*cos(b.heading)+dz*sin(b.heading))*scale
+    return max(.045,u*sqrt(.229+.771*fa*fa)+v*sqrt(.229+.771*fb*fb))
+  }
+  function personalSpace(a,p) {
+    if(!p.social||!p.clearance||pursuits.has(a.state)||
+      ['flee','flush','leave','carry','recover','return','court','nest','burrow'].includes(a.state)) return {x:0,z:0}
+    const radius=max(.07,p.clearance*max(.54,a.rigLength)*2.49,p.juvenile?1.26:0)
+    let x=0,z=0
+    grid.visit(a,radius,(b,r2)=>{
+      if(b===a||!b.active||b.removed||bodyCover(b)||!groupRelated(a,b))return
+      const gap=personalGap(a,b,p,rules[b.key]),d=sqrt(r2)
+      if(d>=gap*1.22)return
+      const pressure=clamp((gap*1.22-d)/(gap*1.22))**1.25
+      const inv=d>1e-5?1/d:1/max(.0001,hypot(cos(a.phase)-cos(b.phase),sin(a.phase)-sin(b.phase)))
+      x+=(d>1e-5?(a.x-b.x)*inv:cos(a.phase-b.phase))*pressure
+      z+=(d>1e-5?(a.z-b.z)*inv:sin(a.phase-b.phase))*pressure
+    })
+    const strength=hypot(x,z)
+    if(strength>1) {x/=strength;z/=strength}
+    return {x,z}
+  }
+  // Horizontal discs approximate the pelvis, rib cage and head. A
+  // single sphere either lets a foal run under the mare or keeps two
+  // side-by-side walkers implausibly far apart. Only nearby ground animals
+  // with a declared clearance participate. No mesh or pair table is needed.
+  const horseBody=[-.72,.52,0,.54,.67,.54,1.56,.37]
+  const hoofBody=[-.719,.571,0,.57,.707,.562,1.53,.462]
+  const pigBody=[-.88,.618,0,.602,.842,.61,1.723,.503]
+  const cattleBody=[-.74,.628,0,.6,.698,.61,1.495,.568]
+  const birdBody=[-.61,.603,.263,.633,.848,.433]
+  const youngCat=[-1.312,.295,-.738,.49,-.13,.478,.511,.478,1.162,.45]
+  const smallBody=[-1.563,.326,-.973,.331,-.55,.434,.071,.423,.498,.43,.937,.378]
+  function hull(p) {
+    if(p.kind==='bird')return birdBody
+    if(p.family==='horse')return horseBody
+    if(p.family==='bull')return cattleBody
+    if(p.family==='wild-boar'||p.family==='pig')return pigBody
+    if(p.family?.endsWith('cat'))return p.juvenile?youngCat:smallBody
+    return p.attack==='pounce'?smallBody:hoofBody
+  }
+  function roomFor(a,b,q) {
+    return q.clearance&&!b.removed&&!bodyCover(b)&&b.y<=.055&&a.mate!==b.id&&
+      (rules[a.key].juvenile||q.juvenile||groupRelated(a,b))&&a.target!==b.id&&b.target!==a.id
+  }
+  // Choose a tangent before reaching a moving neighbour. Retain the side
+  // until clear, otherwise two animals can dodge into each other repeatedly.
+  function avoid(a,p,dx,dz,d,speed) {
+    const u=p.clearance*a.rigLength
+    if(d<u*.23||pursuits.has(a.state)||a.state==='court')return 0
+    const c=dx/d,s=dz/d,look=min(d,speed*.587+u*1.54)
+    let nearest=Infinity,chosen=null,angle=0
+    grid.visit(a,look+2.03,(b,d2)=>{
+      const q=rules[b.key]
+      if(!roomFor(a,b,q))return
+      const v=q.clearance*b.rigLength
+      if(d2>(look+2.08*v)**2)return
+      const hullB=hull(q),h=cos(b.heading),k=sin(b.heading)
+      const ahead=(b.x-a.x)*c+(b.z-a.z)*s
+      const horizon=clamp((ahead-u-v)/max(.01,speed),0,.365)
+      const x=b.x-a.x+b.vx*horizon,z=b.z-a.z+b.vz*horizon
+      const along=x*c+z*s,across=z*c-x*s
+      let left=0,right=0,risk=Infinity
+      for(let j=0;j<hullB.length;j+=2){
+        const off=hullB[j]*v,forward=along+off*(h*c+k*s)
+        const side=across+off*(k*c-h*s),width=.59*u+v*hullB[j+1]
+        if(forward<.1*u||forward>look+width||Math.abs(side)>width*1.38)continue
+        const reach=max(.21*u,forward-.79*u)
+        left=max(left,atan2(width*1.23-side,reach))
+        right=max(right,atan2(width*1.23+side,reach))
+        if(Math.abs(side)<width*1.08)risk=min(risk,forward-width)
+      }
+      if(risk>=nearest)return
+      nearest=risk
+      const sign=a.neighbour===b.index?a.passSide:left<right?-1:1
+      angle=clamp(sign<0?-left:right,-1.34,1.34)
+      chosen=b.index
+    })
+    a.neighbour=chosen
+    if(chosen!=null)a.passSide=Math.sign(angle)
+    return angle
+  }
+  function separateBodies(a,p,dt) {
+    if(!p.clearance||a.y>.055||a.captor!=null||pursuits.has(a.state)||a.state==='leave')return
+    const aa=hull(p),u=a.rigLength*p.clearance,c=cos(a.heading),s=sin(a.heading)
+    const radius=2*u+2.1
+    let x=a.x,z=a.z
+    grid.visit(a,radius,(b,d2)=>{
+      const q=rules[b.key]
+      if(!roomFor(a,b,q))return
+      const v=q.clearance*b.rigLength
+      if(d2>5.04*(u+v)**2)return
+      const bb=hull(q),h=cos(b.heading),k=sin(b.heading)
+      // Resolve the deepest contact first. A limited correction also
+      // handles deliberately crowded initial positions without teleporting.
+      let depth=0,nx=0,nz=0
+      for(let i=0;i<aa.length;i+=2)for(let j=0;j<bb.length;j+=2) {
+        const dx=x+c*u*aa[i]-b.x-h*v*bb[j],dz=z+s*u*aa[i]-b.z-k*v*bb[j]
+        const gap=(u*aa[i+1]+v*bb[j+1])*(i===aa.length-2&&j===bb.length-2?.92:1)
+        const r2=dx*dx+dz*dz
+        if(r2>=gap*gap)continue
+        const d=sqrt(r2)
+        if(gap-d<=depth)continue
+        depth=gap-d
+        nx=d>.00001?dx/d:cos(a.phase)
+        nz=d>.00001?dz/d:sin(a.phase)
+      }
+      if(!depth)return
+      const push=min(depth,dt*max(p.speed*a.rigLength*1.6,a.moving*1.1))
+      x=safeX(x+nx*push)
+      z=safeZ(z+nz*push)
+    })
+    if((a.x!==x||a.z!==z)&&(!walkable||walkable(x,z,a))) {
+      a.x=x;a.z=z
+    }
+  }
+  function leaderFor(a,p) {
+    if(!p.juvenile||a.age>=1)return null
+    if(a.leader!=null) {
+      const current=byId.get(a.leader)
+      if(current&&!current.removed&&(a.leaderIndex==null||a.leaderIndex===current.index)&&groupRelated(a,current)) {
+        a.leaderIndex=current.index
+        return current
+      }
+      if(current&&a.leaderIndex!==current.index) {a.leader=undefined;a.leaderIndex=undefined}
+    }
+    const radius=max(.35,min(p.vision,max(p.social??0,p.clearance??0,.35)*1.7))
+    let mother=null,female=null,male=null,motherD=Infinity,femaleD=Infinity,maleD=Infinity
+    grid.visit(a,radius,(b,d2)=>{
+      if(!b.active||b.removed||b.captor!=null||b.age<1||bodyCover(b)||b.state==='leave')return
+      const q=rules[b.key]
+      if(!groupRelated(a,b))return
+      if(p.mother===b.key&&b.sex==='f'&&d2<motherD) {mother=b;motherD=d2}
+      // A calf can keep up with a Simmental cow even though its default
+      // adult model is Holstein. Never pick an unrelated nearby herd.
+      const variant=!q.juvenile&&q.young===a.key&&p.family&&q.family===p.family
+      if((p.adultFemale===b.key||variant)&&b.sex==='f'&&d2<femaleD) {female=b;femaleD=d2}
+      if((p.adultMale===b.key||variant)&&b.sex==='m'&&d2<maleD) {male=b;maleD=d2}
+    })
+    const parent=mother??female??male
+    if(!parent)return null
+    a.leader=parent.id
+    a.leaderIndex=parent.index
+    const ids=ancestry.get(a)??new Set()
+    ids.add(parent.index)
+    ancestry.set(a,ids)
+    return parent
+  }
+  function follow(a,b,p) {
+    const adult=rules[b.key],c=cos(b.heading),s=sin(b.heading)
+    const gap=max(.064,(p.clearance??.042)*a.rigLength+(adult.clearance??.057)*b.rigLength)
+    // Stay on the near flank. Catching up alongside the mother is safer
+    // than trying to reach a point underneath her when she turns around.
+    const lateral=(a.z-b.z)*c-(a.x-b.x)*s
+    if(!a.flank||lateral*a.flank<-.64*gap)a.flank=Math.sign(lateral)||(a.index%2?1:-1)
+    const side=a.flank*gap*(.898+.119*sin(a.phase))
+    const lead=.155
+    const lag=gap*(.88+.261*cos(a.phase))
+    const x=b.x+b.vx*lead-c*lag-s*side
+    const z=b.z+b.vz*lead-s*lag+c*side
+    if(hypot(a.x-x,a.z-z)<.227*gap&&b.moving<adult.speed*.28)stay(a)
+    else goal(a,x,z,b.y)
+    a.patch=null
+    state(a,'group',.71)
+    return true
+  }
   function perceive(a,p) {
     const s=a.senses
     s.prey=s.threat=s.same=s.mate=s.player=null
@@ -256,10 +461,11 @@ export function createWildlife(options={}) {
         if(dist<reach*reach&&dist<danger&&(!canSee||canSee(a,b,clock))) {s.threat=b.id;danger=dist}
       }
       if(!visible(a,b,dist,p)) return
-      if(b.key===a.key) {
+      if(groupRelated(a,b)) {
         if(dist<kin) {s.same=b.id;kin=dist}
-        if(dist<pair&&a.sex!==b.sex&&readyToBreed(b,other)) {s.mate=b.id;pair=dist}
-      } else if(a.hunger>=0.35&&a.carry==null&&a.readyAt<=clock&&p.prey.includes(b.key)&&b.active&&
+        if(dist<pair&&mateCompatible(a,b,p,other)&&readyToBreed(b,other)) {s.mate=b.id;pair=dist}
+      }
+      if(a.hunger>=0.35&&a.carry==null&&a.readyAt<=clock&&p.prey.includes(b.key)&&b.active&&
         (!safeStates.has(b.state)||b.state==='sleep')&&b.state!=='leave') {
         if(!p.air&&b.y>max(0.13,p.reach*1.38)&&!p.climb) return
         if(b.y< -0.01&&!p.water&&!p.submerged&&!(p.attack==='dive'||p.prey.includes('roach'))) return
@@ -272,19 +478,21 @@ export function createWildlife(options={}) {
 
   function readyToBreed(a,p) {
     const m=monthOf(weather)
-    return a.active&&a.age>=1&&a.hunger<0.44&&a.energy>0.42&&clock>=a.breedAt&&
+    return a.active&&a.age>=1&&!p.juvenile&&(!p.sex||a.sex===p.sex)&&
+      !(p.family&&a.sex==='f'&&!p.young)&&a.hunger<0.44&&a.energy>0.42&&clock>=a.breedAt&&
       a.carry==null&&a.mate==null&&!a.brood&&!a.attack&&!bodyCover(a)&&
-      m>=p.breedFrom&&m<=p.breedTo&&a.calmAt<=clock&&actors.length<limit
+      inBreedWindow(m,p.breedFrom,p.breedTo)&&a.calmAt<=clock&&actors.length<limit
   }
   function breed(a,b,p) {
-    if(!b||a.sex!=='f'||!readyToBreed(a,p)||!readyToBreed(b,p)) return false
+    if(!b||a.sex!=='f'||!mateCompatible(a,b,p,rules[b.key])||p.family&&!p.young||
+      !readyToBreed(a,p)||!readyToBreed(b,rules[b.key])) return false
     const nest=nearest(a,p.nursery,'nest')
     if(!nest||nest.cover<0.17) return false
     a.mate=b.id
     b.mate=a.id
     a.home=b.home=nest.id
     const angle=atan2(a.z-b.z,a.x-b.x)
-    const spacing=p.submerged?.085:clamp(p.reach*1.12,.021,.098)
+    const spacing=p.submerged?.085:max(clamp(p.reach*1.12,.021,.098),p.clearance??0,rules[b.key].clearance??0)
     for(const adult of [a,b]) {
       adult.target=null
       goTo(adult,nest)
@@ -304,9 +512,9 @@ export function createWildlife(options={}) {
   function tend(a) {
     const b=byId.get(a.mate),nest=places.get(a.patch)
     if(!b||!nest||clock>a.until||!b.active||a.hunger>0.72) {separate(a);return false}
-    if(a.sex==='f'&&distance(a,nest)<0.112&&distance(b,nest)<0.112&&
+    if(a.sex==='f'&&distanceToGoal(a)<.112&&distanceToGoal(b)<.112&&
       Math.abs(a.y-nest.y)<0.195&&Math.abs(b.y-nest.y)<0.195) {
-      a.brood={patch:nest.id,mate:b.id,left:24}
+      a.brood={patch:nest.id,mate:b.id,mateIndex:b.index,left:24}
       a.breedAt=b.breedAt=clock+max(8,110/max(0.01,needRate))
       separate(a)
       stay(a);stay(b)
@@ -316,28 +524,49 @@ export function createWildlife(options={}) {
     }
     return true
   }
+  function mature(a,p) {
+    if(!p.juvenile||a.age<1)return p
+    const key=a.sex==='m'?p.adultMale:p.adultFemale
+    if(!key||key===a.key||!Object.hasOwn(rules,key))return p
+    const previous=a.key
+    residents.set(previous,max(0,(residents.get(previous)??1)-1))
+    residents.set(key,(residents.get(key)??0)+1)
+    a.key=key
+    a.grewFrom=previous
+    a.wake=true
+    a.nextThink=clock
+    report('mature',a,null,{other:previous})
+    return rules[key]
+  }
   function metabolism(a,p,dt) {
     const life=dt*needRate
+    if(p.juvenile&&a.age<1)leaderFor(a,p)
     if(a.brood) {
       const nest=places.get(a.brood.patch)
       a.brood.left-=life
       if(!nest||!a.active&&a.reason==='Out of season') a.brood=null
       else if(a.brood.left<=0&&actors.length<limit) {
-        const child=spawn({key:a.key,x:safeX(nest.x+0.041*cos(a.phase)),z:safeZ(nest.z+0.041*sin(a.phase)),
-          y:p.submerged?min(-.04,nest.y):nest.y,age:0,hunger:0.21,energy:0.68,home:nest.id},null)
-        stats.births++
-        report('birth',a,child,{patch:nest.id})
+        const key=p.young??(p.family?null:a.key),mateIndex=a.brood.mateIndex
+        const child=key&&spawn({key,x:safeX(nest.x+0.041*cos(a.phase)),z:safeZ(nest.z+0.041*sin(a.phase)),
+          y:p.submerged?min(-.04,nest.y):nest.y,age:0,hunger:0.21,energy:0.68,home:nest.id,leader:a.id},null)
+        if(child) {
+          ancestry.set(child,new Set([a.index,mateIndex].filter(Number.isInteger)))
+          stats.births++
+          report('birth',a,child,{patch:nest.id})
+        }
         a.brood=null
       }
     }
     a.age+=life/156
-    a.scale=0.54+0.46*clamp(a.age)
+    p=mature(a,p)
+    if(p.juvenile||a.grewFrom||a.age<1||a.scale<1)grow(a,p)
     const resting=a.state==='sleep'||a.state==='rest'||a.state==='bask'||a.hidden
     const exertion=clamp(a.moving/p.dash)
     a.energy=clamp(a.energy+life*(resting?0.035:-0.00176-0.0077*exertion))
     a.hunger=clamp(a.hunger+life*(resting?0.0015:0.0038+0.0032*exertion))
     a.starving=a.hunger>=1?a.starving+life:0
     if(a.starving>118) remove(a,'starve')
+    return p
   }
   // Fish dart down and fan out independently. Sharing the same reed
   // socket would collapse the entire school onto one invisible point.
@@ -360,7 +589,7 @@ export function createWildlife(options={}) {
     a.patch=null
     state(a,'flee',1.31)
   }
-  function retreat(a,p,threat) {
+  function retreat(a,p,threat,propagate=true) {
     if(a.mate!=null) separate(a)
     const fresh=a.calmAt<=clock||a.state==='return'
     if(fresh) {
@@ -371,6 +600,14 @@ export function createWildlife(options={}) {
     a.alert=1
     a.calmAt=clock+2.32+0.81*(sin(a.phase)+1)
     a.target=null;a.attack=null
+    if(fresh&&propagate&&(p.family||p.social)) {
+      const radius=max(p.alarm*.6,min(p.social??p.alarm,3.8))
+      grid.visit(a,radius,(b,r2)=>{
+        if(b===a||r2>radius*radius||!b.active||b.removed||b.captor!=null||bodyCover(b)||!groupRelated(a,b))return
+        if(b.alarm===(threat.id??'observer')&&b.calmAt>clock)return
+        retreat(b,rules[b.key],threat,false)
+      })
+    }
     if(a.hidden||a.state==='withdraw'||a.state==='freeze'||a.state==='burrow') return
     if(p.escape==='withdraw'||p.escape==='freeze') {state(a,p.escape);stay(a);return}
     const flush=p.escape==='flush'
@@ -389,8 +626,20 @@ export function createWildlife(options={}) {
       state(a,'burrow',a.key==='earthworm'?0.55:0.29)
       return
     }
-    if(place) goTo(a,place)
-    else {
+    if(place) {
+      goTo(a,place)
+      const parent=p.juvenile&&byId.get(a.leader)
+      if(parent&&p.clearance&&!flush) {
+        // Siblings fan out on approach to the same patch of cover.
+        const yaw=atan2(place.z-parent.z,place.x-parent.x)
+        const lateral=(a.z-parent.z)*cos(yaw)-(a.x-parent.x)*sin(yaw)
+        const flank=Math.sign(lateral)||a.flank||(a.index%2?1:-1)
+        const gap=p.clearance*a.rigLength+(rules[parent.key].clearance??.1)*parent.rigLength
+        const side=gap*flank*(.793+.147*sin(a.phase))
+        const lag=gap*(.635+.252*cos(a.phase))
+        goal(a,place.x-cos(yaw)*lag-sin(yaw)*side,place.z-sin(yaw)*lag+cos(yaw)*side,a.gy)
+      }
+    } else {
       const away=d2(threat,a)<0.00001?a.phase:atan2(a.z-threat.z,a.x-threat.x)
       const reach=max(p.alarm*1.72,p.dash*0.98)
       goal(a,a.x+reach*cos(away),a.z+reach*sin(away),flush?p.air:p.submerged?-0.22:0)
@@ -402,7 +651,7 @@ export function createWildlife(options={}) {
   function recover(a,p) {
     if(a.state==='burrow'&&clock>=a.until) {state(a,'hidden');a.hidden=true}
     if((a.state==='flee'||a.state==='flush')&&
-      (distanceToGoal(a)<max(0.022,p.reach*0.37)&&Math.abs(a.y-a.gy)<0.07||clock>a.until)) {
+      (distanceToGoal(a)<max(0.022,p.reach*0.37,(p.clearance??0)*a.rigLength*.68)&&Math.abs(a.y-a.gy)<0.07||clock>a.until)) {
       if(a.state==='flush') {state(a,'watch');stay(a)}
       else {
         const place=places.get(a.patch)
@@ -469,7 +718,12 @@ export function createWildlife(options={}) {
     if(!patch) return false
     goTo(a,patch)
     const flower=patch.kind==='flower'
-    if(distanceToGoal(a)<(flower?0.008:max(0.02,min(0.13,patch.radius)))&&Math.abs(a.y-a.gy)<(flower?0.009:0.087)) {
+    // A cow stops with its muzzle at the patch. Driving both body
+    // centres to one point traps a pair nose to nose before either eats.
+    const crops=!flower&&p.clearance&&p.kind==='mammal'
+    const reach=crops?max(p.clearance,p.reach*.954)*a.rigLength:0
+    const radius=flower?.008:max(.02,min(.13,patch.radius),reach)
+    if(distanceToGoal(a)<radius&&Math.abs(a.y-a.gy)<(flower?.009:.087)) {
       const bite=min(patch.amount,0.216)
       a.hunger=clamp(a.hunger-bite*1.74)
       patch.amount-=bite
@@ -526,6 +780,8 @@ export function createWildlife(options={}) {
   }
   function wander(a,p) {
     if(p.submerged&&p.social&&school(a,p))return
+    const parent=leaderFor(a,p)
+    if(parent) {follow(a,parent,p);return}
     const neighbor=byId.get(a.senses.same)
     if(p.social&&neighbor&&distance(a,neighbor)>p.social*0.36&&!neighbor.hidden&&
       distance(a,neighbor)<p.social*1.8&&!pursuits.has(neighbor.state)) {
@@ -724,7 +980,8 @@ export function createWildlife(options={}) {
   function motion(a,p,dt) {
     const airborn=airborne(p)
     const leaving=airborn&&(a.state==='carry'||a.state==='recover')&&p.attack==='dive'
-    const sweeping=airborn&&p.aloft&&p.attack==='snatch'&&
+    const signalling=a.key==='lesser-glow-worm'&&a.state==='wander'
+    const sweeping=signalling||airborn&&p.aloft&&p.attack==='snatch'&&
       (a.state==='wander'||a.state==='carry'||a.state==='recover')
     const flightTime=clock-a.since
     let flightAngle=null
@@ -741,34 +998,39 @@ export function createWildlife(options={}) {
       const center=wrap(atan2(cz-a.z,cx-a.x)-a.heading)
       const rate=max(1.48,min(4.57,p.speed*1.642/span))
       const avoid=clamp(2.42*center,-rate,rate)
-      const turn=sweeping?.59*sin(1.46*clock+a.phase):-.437*clamp((flightTime-.18)/.88)
+      const turn=signalling?1.31*sin(2.518*clock+a.phase):sweeping?.59*sin(1.46*clock+a.phase):-.437*clamp((flightTime-.18)/.88)
       flightAngle=wrap(a.heading+dt*(turn+risk*(avoid-turn)))
       const length=p.speed*0.68
-      const altitude=sweeping?p.air*(.603+.149*sin(1.967*clock+a.phase)):.76*p.air
+      const altitude=signalling?p.air*(.92+.288*sin(2.161*clock+a.phase)+.084*cos(4.64*clock-a.phase)):
+        sweeping?p.air*(.603+.149*sin(1.967*clock+a.phase)):.76*p.air
       goal(a,a.x+length*cos(flightAngle),a.z+length*sin(flightAngle),altitude)
     }
     const dx=a.gx-a.x,dz=a.gz-a.z,d=hypot(dx,dz),goalY=a.gy
     const running=['flee','flush','leave','pursue','carry','recover'].includes(a.state)
     const distant=d>0.42&&a.state!=='stalk'
     const glide=airborn&&(a.y>0.077||goalY>0.079||distant&&a.state!=='wander'&&a.state!=='idle')
-    const speed=(leaving?min(p.speed*0.962,0.82*min(maxX-minX,maxZ-minZ))*clamp((flightTime-0.046)/0.246):running?p.dash:a.state==='stalk'?p.speed*0.58:glide?max(p.speed,p.dash*0.52):p.speed)*a.scale
+    const speed=(leaving?min(p.speed*0.962,0.82*min(maxX-minX,maxZ-minZ))*clamp((flightTime-0.046)/0.246):running?p.dash:a.state==='stalk'?p.speed*0.58:glide?max(p.speed,p.dash*0.52):p.speed)*a.rigLength
     const home=statesAtRest.has(a.state)
+    const steering=p.clearance&&p.kind==='mammal'&&!pursuits.has(a.state)
+    const bend=steering&&!home?avoid(a,p,dx,dz,d,speed):0
     const target=byId.get(a.target)
     if(flightAngle!=null) a.heading=flightAngle
     else if(d>0.0007||target) {
-      const angle=target&&d<0.024?atan2(target.z-a.z,target.x-a.x):atan2(dz,dx)
-      const turn=dt*(glide?5.3:running?9.8:6.42)
+      const angle=target&&d<0.024?atan2(target.z-a.z,target.x-a.x):atan2(dz,dx)+bend
+      const groundTurn=p.clearance&&p.kind==='mammal'?(running?5.52:3.39)/max(.78,sqrt(p.clearance/.36)):0
+      const turn=dt*(glide?5.3:groundTurn||(running?9.8:6.42))
       a.heading=wrap(a.heading+clamp(wrap(angle-a.heading),-turn,turn))
     }
-    const alignment=clamp((dx*cos(a.heading)+dz*sin(a.heading))/max(d,0.001),0,1)
+    const alignment=clamp((dx*cos(a.heading-bend)+dz*sin(a.heading-bend))/max(d,0.001),0,1)
     const rate=clamp((leaving?p.speed*4.31:speed*(running?4.36:3.25))*dt,0.0015,max(0.0015,p.dash))
-    const want=home?0:min(speed*(0.14+0.86*alignment),d/dt,sweeping?p.speed*1.08:Infinity)
+    const want=home?0:min(speed*(steering?alignment*(1-Math.abs(bend)*.354):0.14+0.86*alignment),d/dt,sweeping?p.speed*1.08:Infinity)
     a.moving+=clamp(want-a.moving,-1.69*rate,rate)
     if(!home&&d>0.00001) {
       const step=min(d,dt*a.moving)
-      const toward=clamp(0.59+step/d*0.42)
-      const x=safeX(a.x+step*((1-toward)*cos(a.heading)+toward*dx/d))
-      const z=safeZ(a.z+step*((1-toward)*sin(a.heading)+toward*dz/d))
+      const toward=bend?0:steering?clamp(.056+step/d):clamp(0.59+step/d*0.42)
+      const spacing=personalSpace(a,p),push=dt*max(p.speed,p.clearance??0)*0.82
+      const x=safeX(a.x+step*((1-toward)*cos(a.heading)+toward*dx/d)+spacing.x*push)
+      const z=safeZ(a.z+step*((1-toward)*sin(a.heading)+toward*dz/d)+spacing.z*push)
       if(!walkable||glide||walkable(x,z,a)) {a.x=x;a.z=z}
       else {
         const s=(a.index%2?1:-1)*1.12,c=cos(a.heading+s),v=sin(a.heading+s)
@@ -803,7 +1065,7 @@ export function createWildlife(options={}) {
   function remember(a,span) {
     const sample=history.get(a)
     sample.x=a.x;sample.y=a.y;sample.z=a.z;sample.heading=a.heading
-    sample.distance=a.distance;sample.stamp=clock;sample.span=span
+    sample.distance=a.distance;sample.stridePhase=a.stridePhase;sample.stamp=clock;sample.span=span
   }
   // Present the last two authoritative positions one tick apart. A host
   // drawing at 60 Hz (or in slow motion) never has to advance the decisions
@@ -819,12 +1081,13 @@ export function createWildlife(options={}) {
     out.z=old.z+(a.z-old.z)*k
     out.heading=old.heading+wrap(a.heading-old.heading)*k
     out.distance=old.distance+(a.distance-old.distance)*k
+    out.stridePhase=old.stridePhase+(a.stridePhase-old.stridePhase)*k
     return out
   }
   function advance(a,dt,interval) {
-    const p=rules[a.key]
+    let p=rules[a.key]
     remember(a,dt)
-    metabolism(a,p,dt)
+    p=metabolism(a,p,dt)
     if(a.removed) return
     a.alert=clamp(a.alert-dt*0.41)
     const x=a.x,z=a.z,y=a.y,heading=a.heading
@@ -848,7 +1111,7 @@ export function createWildlife(options={}) {
       if(airborne(p)) a.wing=1
     } else if(!a.hidden) {
       if(p.attack==='tongue') hop(a,p,dt)
-      else motion(a,p,dt)
+      else {motion(a,p,dt);separateBodies(a,p,dt)}
     }
     a.vx=(a.x-x)/dt;a.vz=(a.z-z)/dt;a.vy=(a.y-y)/dt
     if(p.air) {
@@ -859,7 +1122,12 @@ export function createWildlife(options={}) {
       a.bank+=(bank-a.bank)*(1-Math.exp(-7.3*dt))
       a.pitch+=(pitch-a.pitch)*(1-Math.exp(-14.6*dt))
     }
-    a.distance+=hypot(a.x-x,a.z-z)
+    const travelled=hypot(a.x-x,a.z-z)
+    a.distance+=travelled
+    a.turnRate=wrap(a.heading-heading)/dt
+    // A turn in place still needs footfalls, but adds no path distance.
+    const tread=hypot(travelled/a.rigLength,dt*a.turnRate*pivotRadius(p))
+    if(tread>0) a.stridePhase+=tread/strideLength(a.key,p,a.state,travelled/(a.rigLength*dt))
     stats.moves++
   }
   function carry(a) {

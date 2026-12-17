@@ -21,7 +21,7 @@ export async function serve(port = 0) {
       const path = resolve(root, key)
       const type = mime[extname(path)]
       if (!['GET', 'HEAD'].includes(req.method) || !path.startsWith(resolve(root) + sep) ||
-        !/^(?:index\.html$|example\/|src\/|assets\/|node_modules\/three\/(?:build|examples\/jsm)\/)/.test(key) ||
+        !/^(?:index\.html$|example\/|src\/|assets\/|extras\/sculpts\/(?:[a-z-]+\.glb|atlas\.webp)$|node_modules\/three\/(?:build|examples\/jsm)\/)/.test(key) ||
         !type || key.includes('..') || /[\\:]/.test(key)) throw new Error('Unsupported request')
       const body = await readFile(path)
       res.writeHead(200, {
@@ -40,6 +40,6 @@ export async function serve(port = 0) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { url } = await serve(Number(process.argv[2] || 4870))
+  const { url } = await serve(Number(process.argv[2] || 4871))
   console.log(url)
 }

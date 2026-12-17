@@ -8,7 +8,10 @@ import {encounters} from '../example/encounters.js'
 const tests={
   rain:[2.47,'catch'],cat:[3.49,'catch'],kestrel:[3.23,'catch'],frog:[2.11,'catch'],
   swallow:[2.23,'catch'],dusk:[2.47,'catch'],fox:[3.89,'catch'],nest:[6.03,'birth'],
-  bloom:[1.36,'feed'],bask:[2.56,'catch'],night:[3.23,'catch'],stream:[1.92,'group']
+  bloom:[1.36,'feed'],bask:[2.56,'catch'],night:[3.23,'catch'],stream:[1.92,'group'],
+  deer:[3.92,'feed'],boar:[4.11,'feed'],wolf:[1.27,'spot'],ridge:[4.12,'feed'],sett:[1.55,'catch'],
+  flush:[2.13,'feed'],lodge:[4.8,'feed'],otter:[2.21,'catch'],
+  stable:[4.35,'feed'],pasture:[4.79,'feed'],yard:[1.56,'feed'],kittens:[3.45,'feed']
 }
 const records=[]
 await withBrowser(async(browser,url)=>{
@@ -45,7 +48,7 @@ await withBrowser(async(browser,url)=>{
     const numbers=[]
     assert.equal(await page.locator('#habitat option').count(),Object.keys(tests).length)
     for(const [id,[time,expected]] of Object.entries(tests)) {
-      if(offline&&!['rain','cat','kestrel','stream'].includes(id))continue
+      if(offline&&!['rain','cat','kestrel','stream','deer','stable','flush','lodge','yard'].includes(id))continue
       if(id!=='rain')await choose(id)
       await seek(time)
       const study=await info()
@@ -58,6 +61,16 @@ await withBrowser(async(browser,url)=>{
       assert.equal(await page.evaluate(()=>window.living.settings.wide),true)
       await page.click('[data-field=follow]')
       assert.equal(await page.evaluate(()=>window.living.settings.wide),false)
+      if(['stable','deer','pasture','boar','yard','kittens'].includes(id)) {
+        assert.equal(await page.evaluate(()=>window.living.world.get(2).leader),1)
+      }
+      if(id==='flush'||id==='stable'){
+        await page.click('#approach')
+        await seek(time+.42)
+        assert.ok(await event('alarm'),id+' approach')
+        if(id==='flush')assert.ok(await page.evaluate(()=>window.living.world.get(1).y>.04))
+        await page.click('#approach')
+      }
       if(id==='rain') {
         await page.click('#approach')
         await seek(4.5)
@@ -84,9 +97,11 @@ await withBrowser(async(browser,url)=>{
         await page.click('#approach')
       }
       if(id==='night') {
+        const active=()=>page.evaluate(()=>window.living.world.actors.filter(a=>a.active&&a.key.endsWith('glow-worm')).map(a=>a.key))
+        assert.deepEqual([...new Set(await active())].sort(),['glow-worm','lesser-glow-worm'])
         await page.click('#shift')
         await seek(6)
-        assert.equal(await page.evaluate(()=>window.living.world.actors.filter(a=>a.key==='glow-worm').every(a=>!a.active)),true)
+        assert.deepEqual(await active(),[])
       }
       if(id==='bloom') {
         for(let i=0;i<4;i++)await page.click('#shift')

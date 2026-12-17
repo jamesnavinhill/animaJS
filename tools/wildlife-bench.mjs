@@ -6,12 +6,17 @@ import {withBrowser,openStudy,output} from './browser.mjs'
 // A repeatable wildlife-only pass. No sky, lights casting shadows, terrain,
 // post-processing or other host game costs are included in these numbers.
 await withBrowser(async(browser,url)=>{
-  const backends=process.argv.slice(2)
+  const args=process.argv.slice(2)
+  const sculpts=args.includes('--sculpts'),herd=sculpts||args.includes('--herd')
+  const suffix=sculpts?'-sculpts':herd?'-herd':''
+  const backends=args.filter(k=>!k.startsWith('--'))
   for(const backend of backends.length?backends:['gl','gpu']) {
     const {page,errors,warnings}=await openStudy(browser,url,backend,'clean&bench',1920,1080)
-    const result=await page.evaluate(async()=>{
+    const result=await page.evaluate(async({herd,sculpts})=>{
       const T=await import('three')
       const {makeAnimalView}=await import('./src/index.js')
+      const {sculptKeys}=await import('./src/loader.js')
+      const {addCloseDetail}=await import('./src/detail.js')
       const {createWildlife}=await import('./src/wildlife.js')
       const {makeWildlifeLayer}=await import('./src/wildlife-motion.js')
       const {renderer,models,ensure}=window.study.study
@@ -46,12 +51,23 @@ await withBrowser(async(browser,url)=>{
         const key=keys[i%keys.length],z=2-rand()*34
         return {key,x:(rand()-.5)*(i%4?Math.min(23,3+1.6*Math.abs(z)):32),z,energy:.93,hunger:.21+rand()*.36}
       })
+      // Same actors, seed, camera and trajectory in both herd runs.
+      // Two copies of each optional mammal replace 24 of the 256 slots.
+      if(herd)for(const [i,key] of sculptKeys.entries()) {
+        const col=i%4,row=Math.floor(i/4)
+        const lead=key==='horse'
+        Object.assign(animals[i],{key,x:lead?-.9:(col-1.5)*(1.56+row*.89),z:lead?-1.38:-3.24-2.95*row})
+        Object.assign(animals[sculptKeys.length+i],{key,x:(col-1.5)*3.94,z:-13-3.52*row})
+      }
       const patches=Array.from({length:64},(_,i)=>({x:rand()*24-12,z:2-rand()*32,
         y:i%4===0?.34:0,kind:['flower','burrow','seed','grass'][i%4]}))
       const world=createWildlife({seed:1982,site:{biome:'meadow',nearWater:true,moisture:.8,cover:.8},
         environmentAt:(x,z)=>z< -14?{biome:'river'}:null,limit:268,animals,patches,near:5,far:16,
         bounds:{minX:-18,maxX:18,minZ:-34,maxZ:4}})
-      for(const key of new Set(keys))await ensure(key)
+      for(const key of new Set(animals.map(a=>a.key))) {
+        await ensure(key,false,null,sculpts)
+        if(herd&&sculptKeys.includes(key))addCloseDetail(models.get(key))
+      }
       const layer=makeWildlifeLayer({parent:scene,world,models})
       const tick=()=>new Promise(r=>requestAnimationFrame(r))
       const observations=[]
@@ -101,11 +117,11 @@ await withBrowser(async(browser,url)=>{
         return [key,values.length?{samples:values.length,min:values[0],median:values[values.length>>1],
           p95:values[Math.ceil(.95*values.length)-1],max:values.at(-1)}:null]
       }))
-      return {gpuName,stamps,width:renderer.domElement.width,height:renderer.domElement.height,
+      return {gpuName,stamps,herd,sculpts,width:renderer.domElement.width,height:renderer.domElement.height,
         range,mismatch:observations.some(x=>x.missing||x.calls!==x.draws||x.triangles!==x.faces)}
-    })
-    await writeFile(join(output,'wildlife-bench-'+backend+'.json'),JSON.stringify({result,errors,warnings},null,2))
-    console.log(backend,result.gpuName,result.width,result.height,JSON.stringify(result.range))
+    },{herd,sculpts})
+    await writeFile(join(output,'wildlife-bench-'+backend+suffix+'.json'),JSON.stringify({result,errors,warnings},null,2))
+    console.log(backend+suffix,result.gpuName,result.width,result.height,JSON.stringify(result.range))
     assert.deepEqual(errors,[])
     assert.ok(!result.mismatch)
     assert.ok(result.range.visible.median>35&&result.range.far.median>20)

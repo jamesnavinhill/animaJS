@@ -6,6 +6,8 @@ import { strict as assert } from 'node:assert'
 import { basename } from 'node:path'
 import { animalPacks, animalPackFiles } from '../src/animals.js'
 
+import { sculptKeys } from '../src/loader.js'
+
 const dir = 'dist/pages'
 const read = file => readFile(file, 'utf8')
 const license = await read('LICENSE')
@@ -13,6 +15,7 @@ const original = await read('assets/credits/InsectWorld.txt')
 const three = await read('assets/credits/Three.txt')
 assert.equal(three, await read('node_modules/three/LICENSE'))
 const notices = 'animaJS\n' + license + '\nInsect World geometry\n' + original + '\nThree.js\n' + three
+const sculptCredit = '\nOptional models\nGeometry and base colour generated in Tripo Studio HD 3.1.\nAdapted and rigged for animaJS. MIT to the extent of rights held.\nhttps://github.com/maxliebscher/animaJS/tree/main/extras/sculpts\n'
 const core = JSON.parse(await read('assets/insects.json'))
 const records = [core, core.distant]
 for (const name of ['extended','animals']) {
@@ -28,6 +31,11 @@ for (const { file, bytes, sha256 } of records) {
   assert.equal(data.length, bytes)
   assert.equal(createHash('sha256').update(data).digest('hex'), sha256)
   await writeFile(dir + '/assets/' + file, data)
+}
+await mkdir(dir + '/extras/sculpts', { recursive: true })
+for (const name of [...sculptKeys.map(key => key + '.glb'), 'atlas.webp']) {
+  const file = 'extras/sculpts/' + name
+  await copyFile(file, dir + '/' + file)
 }
 for (const file of ['example/study.css','example/atlas.webp']) await copyFile(file, dir + '/' + file)
 
@@ -52,10 +60,10 @@ for (const [file, page, entry] of [
     html = html.replace('href="./assets/credits/InsectWorld.txt" target="_blank" rel="noopener"',
       'href="#credits" onclick="event.preventDefault();document.getElementById(\'credits\').showModal()"')
       .replace('</body>', () => '<dialog id="credits" aria-label="Licenses"><form method="dialog"><button>Close</button></form><pre>' +
-        notices + '</pre></dialog></body>')
+        notices + sculptCredit + '</pre></dialog></body>')
   } else html += '\n<!-- ' + notices + ' -->\n'
   assert.ok(html.includes('./scripts/') && !/node_modules\/|data:model\/gltf-binary/.test(html))
   await writeFile(dir + '/' + page, html)
 }
 await writeFile(dir + '/.nojekyll', '')
-console.log('Pages build ready with', records.length, 'on-demand GLBs and', Object.keys(metafile.outputs).length, 'scripts.')
+console.log('Pages build ready with', records.length, 'base GLBs,', sculptKeys.length, 'optional sculpts and', Object.keys(metafile.outputs).length, 'scripts.')

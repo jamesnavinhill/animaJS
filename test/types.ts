@@ -31,12 +31,14 @@ import {
   packFiles,
   regionalAnimalKeys,
 } from '../src/index.js'
-import { loadAnimalPack, loadAnimalWorld, loadInsectPack, loadInsectWorld } from '../src/loader.js'
+import { loadAnimalSculpt, sculptKeys, loadAnimalPack, loadAnimalWorld, loadInsectPack, loadInsectWorld } from '../src/loader.js'
 import type {
   AnimalKind,
   AnimalLibrary,
   AnimalModel,
+  AnimalMotionActivityFor,
   AnimalMotionFrame,
+  AnimalMotionOptions,
   AnimalPackKey,
   AnimalPose,
   AnimalSpeciesIdentity,
@@ -44,9 +46,14 @@ import type {
   AnimalSpeciesMotion,
   AnimalSpeciesMotionFor,
   AnimalSpeciesPack,
+  CarnivoreActivityFor,
+  CarnivoreGait,
+  PaddleActivity,
   BirdActivityFor,
+  BirdGamebirdActivity,
   BirdPackFor,
   BirdSpeciesKey,
+  BirdWingControl,
   FieldAirKey,
   FieldFlowerKey,
   FieldGroundKey,
@@ -63,6 +70,11 @@ import type {
   InsectSpeciesPack,
   InsectSpeciesKey,
   RegionalAnimalKey,
+  WoodlandBoundActivity,
+  HoofActivity,
+  HoofActivityFor,
+  ProwlActivity,
+  ProwlActivityFor,
 } from '../src/index.js'
 import {
   createWildlife,
@@ -75,12 +87,13 @@ import type {
   WildlifeEvent,
   WildlifePatch,
   WildlifeProfile,
+  WildlifeId,
   WildlifeSpeciesKey,
   WildlifeWorld,
 } from '../src/wildlife.js'
 import { makeWildlifeLayer, makeWildlifePose } from '../src/wildlife-motion.js'
 import type { WildlifeLayerStats } from '../src/wildlife-motion.js'
-import { addCloseDetail } from '../src/detail.js'
+import { addCloseDetail, type CloseDetailOptions } from '../src/detail.js'
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2)
   ? true
@@ -411,10 +424,14 @@ void allPackKeys
 const allAnimalPackKeys = [
   ...allPackKeys, 'litter', 'mammals', 'amphibians', 'hedges', 'farmland', 'treetops', 'streets', 'raptors', 'riverside',
   'waterbirds', 'twilight', 'freshwater', 'gastropods', 'carnivores', 'woodlandEdge', 'reptiles',
+  'deer', 'boars', 'highlands', 'mustelids', 'predators', 'burrows', 'riverbank', 'gamebirds',
+  'equines', 'cattle', 'flock', 'farmyard', 'companions', 'cats', 'poultry',
 ] as const satisfies readonly AnimalPackKey[]
 type AllAnimalPacksAreListed = Expect<Equal<typeof allAnimalPackKeys[number], AnimalPackKey>>
 
 const birdPackByKey = {
+  rooster: 'poultry', hen: 'poultry', chick: 'poultry', turkey: 'poultry',
+  'guinea-fowl': 'poultry', 'domestic-duck': 'poultry', 'domestic-goose': 'poultry',
   robin: 'hedges', blackbird: 'hedges', 'blue-tit': 'hedges', 'great-tit': 'hedges',
   'house-sparrow': 'hedges', wren: 'hedges', goldfinch: 'hedges', chaffinch: 'hedges',
   yellowhammer: 'farmland', skylark: 'farmland', 'white-wagtail': 'farmland', starling: 'farmland',
@@ -430,6 +447,8 @@ const birdPackByKey = {
   'common-tern': 'riverside', cormorant: 'riverside', mallard: 'waterbirds', 'mute-swan': 'waterbirds',
   'greylag-goose': 'waterbirds', 'canada-goose': 'waterbirds', coot: 'waterbirds', moorhen: 'waterbirds',
   'great-crested-grebe': 'waterbirds', 'tufted-duck': 'waterbirds',
+  'pheasant-hen': 'gamebirds', 'grey-partridge': 'gamebirds', 'common-quail': 'gamebirds',
+  capercaillie: 'gamebirds', 'black-grouse': 'gamebirds', 'hazel-grouse': 'gamebirds', 'rock-ptarmigan': 'gamebirds',
 } as const satisfies { [K in BirdSpeciesKey]: BirdPackFor<K> }
 type EveryBirdPackKeyIsMapped = Expect<Equal<keyof typeof birdPackByKey, BirdSpeciesKey>>
 type BirdRuntimeKeysAreExact = Expect<Equal<typeof birdKeys[number], BirdSpeciesKey>>
@@ -448,6 +467,7 @@ const addedAnimalSpecies = {
   'alpine-salamander': ['amphibians', 'amphibian', 'crawl'],
   'common-mosquito': ['twilight', 'insect', 'swarm'],
   'common-midge': ['twilight', 'insect', 'swarm'],
+  'lesser-glow-worm': ['twilight', 'insect', 'signal'],
   'common-pipistrelle': ['twilight', 'mammal', 'hawking'],
   roach: ['freshwater', 'fish', 'school'],
   stickleback: ['freshwater', 'fish', 'school'],
@@ -460,12 +480,89 @@ const addedAnimalSpecies = {
   'brown-hare': ['woodlandEdge', 'mammal', 'bound'],
   'wild-rabbit': ['woodlandEdge', 'mammal', 'bound'],
   'wood-mouse': ['mammals', 'mammal', 'creep'],
+  'red-deer': ['deer', 'mammal', 'hoof'],
+  'red-hind': ['deer', 'mammal', 'hoof'],
+  'red-deer-calf': ['deer', 'mammal', 'hoof'],
+  'roe-deer': ['deer', 'mammal', 'hoof'],
+  'roe-doe': ['deer', 'mammal', 'hoof'],
+  'roe-fawn': ['deer', 'mammal', 'hoof'],
+  'fallow-deer': ['deer', 'mammal', 'hoof'],
+  'fallow-doe': ['deer', 'mammal', 'hoof'],
+  'sika-deer': ['deer', 'mammal', 'hoof'],
+  'wild-boar': ['boars', 'mammal', 'hoof'],
+  'wild-sow': ['boars', 'mammal', 'hoof'],
+  'boar-piglet': ['boars', 'mammal', 'hoof'],
+  chamois: ['highlands', 'mammal', 'hoof'],
+  'alpine-ibex': ['highlands', 'mammal', 'hoof'],
+  mouflon: ['highlands', 'mammal', 'hoof'],
+  'european-bison': ['highlands', 'mammal', 'hoof'],
+  'eurasian-elk': ['highlands', 'mammal', 'hoof'],
+  reindeer: ['highlands', 'mammal', 'hoof'],
+  badger: ['mustelids', 'mammal', 'prowl'],
+  'pine-marten': ['mustelids', 'mammal', 'prowl'],
+  'stone-marten': ['mustelids', 'mammal', 'prowl'],
+  polecat: ['mustelids', 'mammal', 'prowl'],
+  stoat: ['mustelids', 'mammal', 'prowl'],
+  'least-weasel': ['mustelids', 'mammal', 'prowl'],
+  otter: ['mustelids', 'mammal', 'prowl'],
+  wolf: ['predators', 'mammal', 'stride'],
+  lynx: ['predators', 'mammal', 'stride'],
+  wildcat: ['predators', 'mammal', 'stride'],
+  'brown-bear': ['predators', 'mammal', 'stride'],
+  raccoon: ['predators', 'mammal', 'stride'],
+  'raccoon-dog': ['predators', 'mammal', 'stride'],
+  'golden-jackal': ['predators', 'mammal', 'stride'],
+  leveret: ['burrows', 'mammal', 'bound'],
+  'rabbit-kit': ['burrows', 'mammal', 'bound'],
+  'mountain-hare': ['burrows', 'mammal', 'bound'],
+  'alpine-marmot': ['burrows', 'mammal', 'amble'],
+  'european-hamster': ['burrows', 'mammal', 'amble'],
+  'european-ground-squirrel': ['burrows', 'mammal', 'amble'],
+  'eurasian-beaver': ['riverbank', 'mammal', 'paddle'],
+  coypu: ['riverbank', 'mammal', 'paddle'],
+  muskrat: ['riverbank', 'mammal', 'paddle'],
+  'water-vole': ['riverbank', 'mammal', 'paddle'],
   'sand-lizard': ['reptiles', 'reptile', 'scuttle'],
   'wall-lizard': ['reptiles', 'reptile', 'scuttle'],
   'slow-worm': ['reptiles', 'reptile', 'slither'],
   'grass-snake': ['reptiles', 'reptile', 'slither'],
   'smooth-snake': ['reptiles', 'reptile', 'slither'],
   adder: ['reptiles', 'reptile', 'slither'],
+  horse: ['equines', 'mammal', 'hoof'],
+  'grey-horse': ['equines', 'mammal', 'hoof'],
+  'draft-horse': ['equines', 'mammal', 'hoof'],
+  pony: ['equines', 'mammal', 'hoof'],
+  foal: ['equines', 'mammal', 'hoof'],
+  donkey: ['equines', 'mammal', 'hoof'],
+  cow: ['cattle', 'mammal', 'hoof'],
+  'simmental-cow': ['cattle', 'mammal', 'hoof'],
+  'highland-cow': ['cattle', 'mammal', 'hoof'],
+  bull: ['cattle', 'mammal', 'hoof'],
+  calf: ['cattle', 'mammal', 'hoof'],
+  'water-buffalo': ['cattle', 'mammal', 'hoof'],
+  sheep: ['flock', 'mammal', 'hoof'],
+  ram: ['flock', 'mammal', 'hoof'],
+  lamb: ['flock', 'mammal', 'hoof'],
+  goat: ['flock', 'mammal', 'hoof'],
+  'billy-goat': ['flock', 'mammal', 'hoof'],
+  'goat-kid': ['flock', 'mammal', 'hoof'],
+  alpaca: ['flock', 'mammal', 'hoof'],
+  llama: ['flock', 'mammal', 'hoof'],
+  pig: ['farmyard', 'mammal', 'hoof'],
+  'saddleback-pig': ['farmyard', 'mammal', 'hoof'],
+  piglet: ['farmyard', 'mammal', 'hoof'],
+  'domestic-rabbit': ['farmyard', 'mammal', 'bound'],
+  'lop-rabbit': ['farmyard', 'mammal', 'bound'],
+  'border-collie': ['companions', 'mammal', 'stride'],
+  'shepherd-dog': ['companions', 'mammal', 'stride'],
+  dachshund: ['companions', 'mammal', 'stride'],
+  kitten: ['companions', 'mammal', 'stride'],
+  'persian-cat': ['cats', 'mammal', 'stride'],
+  'persian-kitten': ['cats', 'mammal', 'stride'],
+  'norwegian-forest-cat': ['cats', 'mammal', 'stride'],
+  'norwegian-forest-kitten': ['cats', 'mammal', 'stride'],
+  'siamese-cat': ['cats', 'mammal', 'stride'],
+  'siamese-kitten': ['cats', 'mammal', 'stride'],
 } as const satisfies {
   [K in AddedAnimalKey]: readonly [
     AnimalSpeciesPack<K>,
@@ -485,6 +582,29 @@ type WormPackIsLitter = Expect<Equal<AnimalSpeciesPack<'earthworm'>, 'litter'>>
 type MoleMotionIsDig = Expect<Equal<AnimalSpeciesMotionFor<'european-mole'>, 'dig'>>
 type BirdMotionIsBird = Expect<Equal<AnimalSpeciesMotionFor<'blackbird'>, 'bird'>>
 type BlackbirdCanFlyOrPerch = Expect<Equal<BirdActivityFor<'blackbird'>, 'flight' | 'perch'>>
+type OldPheasantGamebirdActivities = Expect<Equal<BirdActivityFor<'pheasant'>, BirdGamebirdActivity>>
+type NewPheasantGamebirdActivities = Expect<Equal<BirdActivityFor<'pheasant-hen'>, BirdGamebirdActivity>>
+type DeerHoofActionsAreNarrow = Expect<Equal<AnimalMotionActivityFor<'red-deer'>,
+  HoofActivity | 'roar'>>
+type DogCanPant = Expect<Equal<CarnivoreActivityFor<'border-collie'>, CarnivoreGait | 'pant'>>
+type ShepherdDogCanPant = Expect<Equal<CarnivoreActivityFor<'shepherd-dog'>, CarnivoreGait | 'pant'>>
+type DachshundCanPant = Expect<Equal<CarnivoreActivityFor<'dachshund'>, CarnivoreGait | 'pant'>>
+type WolfCanPant = Expect<Equal<CarnivoreActivityFor<'wolf'>, CarnivoreGait | 'pant'>>
+type BrownBearCanRear = Expect<Equal<CarnivoreActivityFor<'brown-bear'>, CarnivoreGait | 'rear'>>
+type FoxHasBaseCarnivoreActions = Expect<Equal<CarnivoreActivityFor<'red-fox'>, CarnivoreGait>>
+type WildcatCannotUseDogAction = Expect<Equal<AnimalMotionActivityFor<'wildcat'>, CarnivoreGait>>
+type RabbitHoppersKeepBoundActions = Expect<Equal<AnimalMotionActivityFor<'domestic-rabbit'>,
+  WoodlandBoundActivity>>
+type RiverbankRodentsKeepPaddleActions = Expect<Equal<AnimalMotionActivityFor<'water-vole'>, PaddleActivity>>
+type RedDeerModelOptionStaysExact = Expect<Equal<AnimalMotionOptions<'red-deer'>['model'], AnimalModel<'red-deer'>>>
+type FallowPronkIsSpeciesSpecific = Expect<Equal<AnimalMotionActivityFor<'fallow-deer'>,
+  HoofActivity | 'pronk'>>
+type BoarRootIsSpeciesSpecific = Expect<Equal<HoofActivityFor<'wild-boar'>,
+  HoofActivity | 'root'>>
+type BadgerDoesNotSwim = Expect<Equal<ProwlActivityFor<'badger'>, ProwlActivity>>
+type OtterCanSwim = Expect<Equal<ProwlActivityFor<'otter'>, ProwlActivity | 'swim'>>
+type HedgehogHasCurlAction = Expect<Equal<AnimalMotionActivityFor<'hedgehog'>,
+  'walk' | 'forage' | 'idle' | 'curl'>>
 
 for (const pack of allAnimalPackKeys) {
   animalPacks[pack] satisfies string
@@ -501,6 +621,20 @@ animalPackFiles('gastropods').near satisfies 'animals-gastropods.glb'
 animalPackFiles('carnivores').far satisfies 'animals-carnivores-far.glb'
 animalPackFiles('woodlandEdge').near satisfies 'animals-woodlandEdge.glb'
 animalPackFiles('reptiles').far satisfies 'animals-reptiles-far.glb'
+animalPackFiles('deer').near satisfies 'animals-deer.glb'
+animalPackFiles('boars').far satisfies 'animals-boars-far.glb'
+animalPackFiles('highlands').near satisfies 'animals-highlands.glb'
+animalPackFiles('mustelids').far satisfies 'animals-mustelids-far.glb'
+animalPackFiles('predators').near satisfies 'animals-predators.glb'
+animalPackFiles('burrows').far satisfies 'animals-burrows-far.glb'
+animalPackFiles('riverbank').near satisfies 'animals-riverbank.glb'
+animalPackFiles('gamebirds').far satisfies 'animals-gamebirds-far.glb'
+animalPackFiles('equines').near satisfies 'animals-equines.glb'
+animalPackFiles('cattle').far satisfies 'animals-cattle-far.glb'
+animalPackFiles('flock').near satisfies 'animals-flock.glb'
+animalPackFiles('farmyard').far satisfies 'animals-farmyard-far.glb'
+animalPackFiles('companions').near satisfies 'animals-companions.glb'
+animalPackFiles('poultry').far satisfies 'animals-poultry-far.glb'
 
 const animals: AnimalLibrary = animalLibrary(gltf, gltf)
 animalSpecies['blackbird'].kind satisfies 'bird'
@@ -553,6 +687,26 @@ if (redstartModel) makeAnimalMotion({ model: redstartModel, ground, activity: 'g
 const pheasantModel = animals.get('pheasant')
 if (pheasantModel) {
   makeAnimalMotion({ model: pheasantModel, ground, activity: 'ground' })({ seconds: 0.5 })
+  const gamebirdMotion = makeAnimalMotion({
+    model: pheasantModel,
+    ground,
+    activity: 'flush',
+    wingControl: { flush: 1, flushStart: 0.25, approach: 0.5 },
+  })
+  gamebirdMotion({ seconds: 0.5, gait: 'flush' })
+  makeAnimalMotion({ model: pheasantModel, ground, activity: 'walk' })({ seconds: 0.5 })
+  makeAnimalMotion({ model: pheasantModel, ground, activity: 'forage' })({ seconds: 0.5 })
+  makeAnimalMotion({ model: pheasantModel, ground, activity: 'alert' })({ seconds: 0.5 })
+  makeAnimalMotion({ model: pheasantModel, ground, activity: 'flight' })({ seconds: 0.5 })
+  // @ts-expect-error a gamebird cannot use an aquatic activity
+  makeAnimalMotion({ model: pheasantModel, activity: 'swim' })
+}
+const pheasantHenModel = animals.get('pheasant-hen')
+if (pheasantHenModel) {
+  const control: BirdWingControl = { flush: 0.7, flushStart: 0.1, approach: 0.8 }
+  makeAnimalMotion({ model: pheasantHenModel, ground, activity: 'flush', wingControl: control })({ seconds: 0.5 })
+  // @ts-expect-error a gamebird cannot use a perch-only activity
+  makeAnimalMotion({ model: pheasantHenModel, activity: 'perch' })
 }
 const glowWormModel = animals.get('glow-worm')
 if (glowWormModel) makeAnimalMotion({ model: glowWormModel, ground })({ seconds: 1 })
@@ -570,6 +724,106 @@ if (masonBeeModel) {
   motion({ seconds: 1 }) satisfies AnimalPose | null
 }
 
+const redDeerModel = animals.get('red-deer')
+const redHindModel = animals.get('red-hind')
+if (redDeerModel) {
+  const motion = makeAnimalMotion({
+    model: redDeerModel,
+    activity: 'roar',
+    phase: 0.17,
+    path: (seconds, out) => out.set(seconds, 0),
+  })
+  motion({ seconds: 1, gait: 'roar' })
+  motion({ seconds: 1, gait: 'gallop' })
+  const hoofPose = makeAnimalMotion({ model: redDeerModel, activity: 'walk' })({
+    seconds: 1, stridePhase: 1.75,
+  })
+  hoofPose?.paws?.[0]?.position satisfies Vector3 | undefined
+  hoofPose?.paws?.[0]?.up satisfies Vector3 | undefined
+  hoofPose?.paws?.[0]?.toe satisfies Vector3 | undefined
+  hoofPose?.paws?.[0]?.planted satisfies boolean | undefined
+  hoofPose?.paws?.[0]?.toeDown satisfies boolean | undefined
+  // @ts-expect-error only the red-deer stag has the roar action
+  motion({ seconds: 1, gait: 'pronk' })
+  // @ts-expect-error hoof actions cannot be selected for a stride model
+  makeAnimalMotion({ model: redDeerModel, activity: 'run' })
+}
+if (redHindModel) {
+  // @ts-expect-error roar is specific to the red-deer stag
+  makeAnimalMotion({ model: redHindModel, activity: 'roar' })
+}
+
+const fallowModel = animals.get('fallow-deer')
+if (fallowModel) {
+  makeAnimalMotion({ model: fallowModel, activity: 'pronk' })({ seconds: 1, gait: 'pronk' })
+  // @ts-expect-error root is a boar action
+  makeAnimalMotion({ model: fallowModel, activity: 'root' })
+}
+const boarModel = animals.get('wild-boar')
+const pigletModel = animals.get('boar-piglet')
+if (boarModel) {
+  makeAnimalMotion({ model: boarModel, activity: 'root' })({ seconds: 1, gait: 'root' })
+  // @ts-expect-error pronk is fallow-specific
+  makeAnimalMotion({ model: boarModel, activity: 'pronk' })
+}
+if (pigletModel) makeAnimalMotion({ model: pigletModel, activity: 'root' })
+
+const badgerModel = animals.get('badger')
+if (badgerModel) {
+  const motion = makeAnimalMotion({ model: badgerModel, activity: 'forage' })
+  motion({ seconds: 1, gait: 'bound' })
+  // @ts-expect-error only otters have the prowl swim action
+  makeAnimalMotion({ model: badgerModel, activity: 'swim' })
+}
+const otterModel = animals.get('otter')
+if (otterModel) makeAnimalMotion({ model: otterModel, activity: 'swim' })({ seconds: 1 })
+
+const borderCollieModel = animals.get('border-collie')
+const shepherdDogModel = animals.get('shepherd-dog')
+const dachshundModel = animals.get('dachshund')
+const wolfModel = animals.get('wolf')
+const brownBearModel = animals.get('brown-bear')
+if (borderCollieModel) {
+  const motion = makeAnimalMotion({ model: borderCollieModel, activity: 'pant' })
+  const pantFrame: AnimalMotionFrame<'border-collie'> = {
+    seconds: 1, gait: 'pant', stridePhase: 1.75,
+  }
+  motion(pantFrame)
+  motion({ seconds: 1.2, gait: 'pant', stridePhase: 2.25 })
+  // @ts-expect-error dogs expose pant, not the brown bear's rear action
+  makeAnimalMotion({ model: borderCollieModel, activity: 'rear' })
+}
+if (shepherdDogModel) makeAnimalMotion({ model: shepherdDogModel, activity: 'pant' })({ seconds: 1 })
+if (dachshundModel) makeAnimalMotion({ model: dachshundModel, activity: 'pant' })({ seconds: 1 })
+if (wolfModel) makeAnimalMotion({ model: wolfModel, activity: 'pant' })({ seconds: 1 })
+if (brownBearModel) {
+  const motion = makeAnimalMotion({ model: brownBearModel, activity: 'rear' })
+  motion({ seconds: 1, gait: 'rear', stridePhase: 0.5 })
+  // @ts-expect-error rear is brown-bear specific
+  makeAnimalMotion({ model: brownBearModel, activity: 'pant' })
+}
+if (otterModel) {
+  // @ts-expect-error otter activities do not include dog panting
+  makeAnimalMotion({ model: otterModel, activity: 'pant' })
+}
+if (borderCollieModel) {
+  // @ts-expect-error stride phase is measured in numeric cycles
+  makeAnimalMotion({ model: borderCollieModel })({ seconds: 1, stridePhase: 'next' })
+}
+
+const squirrelModel = animals.get('red-squirrel')
+if (squirrelModel) makeAnimalMotion({ model: squirrelModel, activity: 'bound' })({ seconds: 1 })
+const hedgehogModel = animals.get('hedgehog')
+if (hedgehogModel) {
+  makeAnimalMotion({ model: hedgehogModel, activity: 'curl' })({ seconds: 1 })
+  // @ts-expect-error hedgehog actions do not include galloping
+  makeAnimalMotion({ model: hedgehogModel, activity: 'gallop' })
+}
+const marmotModel = animals.get('alpine-marmot')
+if (marmotModel) makeAnimalMotion({ model: marmotModel, activity: 'run' })({ seconds: 1 })
+const beaverModel = animals.get('eurasian-beaver')
+if (beaverModel) makeAnimalMotion({ model: beaverModel, activity: 'swim' })({ seconds: 1 })
+
 animalSpecies['common-mosquito'].kind satisfies 'insect'
 animalSpecies['common-mosquito'].pack satisfies 'twilight'
 animalSpecies['common-mosquito'].motion satisfies 'swarm'
@@ -583,6 +837,16 @@ animalSpecies['red-slug'].motion satisfies 'glide'
 animalSpecies['domestic-cat'].pack satisfies 'carnivores'
 animalSpecies['red-squirrel'].motion satisfies 'bound'
 animalSpecies.hedgehog.motion satisfies 'amble'
+animalSpecies['red-deer'].pack satisfies 'deer'
+animalSpecies['red-deer'].motion satisfies 'hoof'
+animalSpecies['red-deer-calf'].motion satisfies 'hoof'
+animalSpecies['wild-boar'].pack satisfies 'boars'
+animalSpecies['wild-boar'].motion satisfies 'hoof'
+animalSpecies.badger.motion satisfies 'prowl'
+animalSpecies.otter.motion satisfies 'prowl'
+animalSpecies['eurasian-beaver'].motion satisfies 'paddle'
+animalSpecies['pheasant-hen'].pack satisfies 'gamebirds'
+animalSpecies['pheasant-hen'].activity satisfies 'ground'
 animalSpecies['sand-lizard'].kind satisfies 'reptile'
 animalSpecies['wall-lizard'].motion satisfies 'scuttle'
 animalSpecies['slow-worm'].motion satisfies 'slither'
@@ -596,16 +860,35 @@ const foxProfile: WildlifeProfile<'red-fox'> = wildlifeProfiles['red-fox']
 foxProfile.kind satisfies 'mammal'
 foxProfile.attack satisfies WildlifeAttackStyle | undefined
 foxProfile.prey[0] satisfies WildlifeSpeciesKey | undefined
+foxProfile.clearance satisfies number | undefined
+const roeProfile = wildlifeProfiles['roe-fawn']
+roeProfile.family satisfies WildlifeSpeciesKey | undefined
+roeProfile.sex satisfies 'm' | 'f' | undefined
+roeProfile.juvenile satisfies boolean | undefined
+roeProfile.mother satisfies WildlifeSpeciesKey | undefined
+roeProfile.adultMale satisfies WildlifeSpeciesKey | undefined
+roeProfile.adultFemale satisfies WildlifeSpeciesKey | undefined
+roeProfile.young satisfies WildlifeSpeciesKey | undefined
+const foalProfile: WildlifeProfile<'foal'> = wildlifeProfiles.foal
+foalProfile.family satisfies WildlifeSpeciesKey | undefined
+foalProfile.mother satisfies WildlifeSpeciesKey | undefined
+foalProfile.adultMale satisfies WildlifeSpeciesKey | undefined
+foalProfile.adultFemale satisfies WildlifeSpeciesKey | undefined
+foalProfile.juvenile satisfies boolean | undefined
+const leveretProfile: WildlifeProfile<'leveret'> = wildlifeProfiles.leveret
+leveretProfile.mother satisfies WildlifeSpeciesKey | undefined
+leveretProfile.juvenile satisfies boolean | undefined
 // @ts-expect-error tropical display insects do not have a regional ecology profile
 wildlifeProfiles['hercules-beetle']
 
 const world = createWildlife({
   seed: 87,
   limit: 24,
-  site: { biome: 'woodland', afterRain: true },
+  site: { biome: 'woodland', afterRain: true, range: 'europe' },
   population: { 'red-fox': 1, 'common-vole': 3, 'roman-snail': 2 },
   animals: [
     { id: 'fox-1', key: 'red-fox', sex: 'f', age: 2 },
+    { id: 'roe-fawn-1', key: 'roe-fawn', leader: 'roe-doe-1' },
     { key: 'common-vole', x: 0.1, z: 0.2, energy: 0.8 },
   ],
   patches: [{ id: 'nest', kind: 'burrow', x: 0, z: 0, cover: 0.9 }],
@@ -613,6 +896,12 @@ const world = createWildlife({
 })
 const typedWorld: WildlifeWorld = world
 const foxActor = world.spawn({ id: 'fox-2', key: 'red-fox', sex: 'f' })
+const ledFawn = world.spawn({ id: 'roe-fawn-2', key: 'roe-fawn', leader: 'roe-doe-2' })
+ledFawn?.leader satisfies WildlifeId | undefined
+ledFawn?.age satisfies number | undefined
+ledFawn?.scale satisfies number | undefined
+const newborn = world.spawn({ key: 'roe-fawn', age: 0, leader: 'roe-doe-1' })
+newborn?.scale satisfies number | undefined
 const snailPatch = world.addPatch({ id: 2, kind: 'leaf', x: 0.4, z: -0.2, amount: 0.6 })
 snailPatch.species satisfies string | null
 const updatedPatch: WildlifePatch = world.updatePatch(snailPatch.id, { cover: 0.7 })
@@ -626,13 +915,17 @@ const worldStats = world.step(1 / 30, {
 worldStats.births satisfies number
 const events: WildlifeEvent[] = world.drainEvents()
 events[0]?.key satisfies WildlifeSpeciesKey | undefined
+const matureEvent: WildlifeEvent = { time: 4, type: 'mature', actor: 'roe-fawn-2', key: 'roe-fawn' }
+void matureEvent
 world.count('red-fox') satisfies number
 const spawnedFox = world.spawn({ key: 'red-fox', id: 22 })
 spawnedFox?.key satisfies 'red-fox' | undefined
+spawnedFox?.stridePhase satisfies number | undefined
 world.elapsed satisfies number
 const interpolation = world.interpolate(22, { x: 0 }, world.elapsed)
 interpolation?.heading satisfies number | undefined
 interpolation?.distance satisfies number | undefined
+interpolation?.stridePhase satisfies number | undefined
 // @ts-expect-error interpolation output must be a writable coordinate record
 world.interpolate(22, 'origin')
 // @ts-expect-error elapsed is read-only simulation time
@@ -660,9 +953,10 @@ if (foxActor && foxModel) {
   wildlifePose?.skin?.[0] satisfies Matrix4 | undefined
   wildlifePose?.paws?.[0]?.position satisfies Vector3 | undefined
   wildlifePose?.paws?.[0]?.planted satisfies boolean | undefined
+  wildlifePose?.paws?.[0]?.up satisfies Vector3 | undefined
 
   const motion = makeAnimalMotion({ model: foxModel, ground })
-  const frame: AnimalMotionFrame = {
+  const frame: AnimalMotionFrame<'red-fox'> = {
     seconds: 2,
     gait: 'jump',
     jumpPhase: 0.48,
@@ -675,8 +969,14 @@ if (foxActor && foxModel) {
   const animalPose = motion(frame)
   animalPose?.skin?.[0] satisfies Matrix4 | undefined
   animalPose?.scale satisfies number | undefined
+  animalPose?.flight satisfies number | undefined
+  animalPose?.rise satisfies number | undefined
   // @ts-expect-error carnivore gaits are constrained to the public gait names
   motion({ seconds: 2, gait: 'hop' })
+  // @ts-expect-error only dogs and wolves expose pant
+  motion({ seconds: 2, gait: 'pant' })
+  // @ts-expect-error only brown bears expose rear
+  motion({ seconds: 2, gait: 'rear' })
   // @ts-expect-error jump phase must be numeric
   motion({ seconds: 2, gait: 'jump', jumpPhase: 'takeoff' })
 
@@ -684,12 +984,28 @@ if (foxActor && foxModel) {
   const foxGroup = makeAnimalGroup(new Group(), foxModel, 2)
   foxGroup.stats.close satisfies number
   foxGroup.dispose()
-  addCloseDetail(foxModel, { density: 0.75 })
+  const detailOptions: CloseDetailOptions = {
+    density: 0.75,
+    coat: true,
+    tileSize: 0.153,
+    normalStrength: 0.582,
+    inspect: 'normals',
+  }
+  addCloseDetail(foxModel, detailOptions)
+  addCloseDetail(foxModel, { density: 0.5, coat: false, inspect: 'roughness' })
   const afterDetail: AnimalModel<'red-fox'> | undefined = foxModel.close
   void beforeDetail
   void afterDetail
   // @ts-expect-error detail density is limited to positive numbers
   addCloseDetail(foxModel, { density: 'dense' })
+  // @ts-expect-error close-detail inspection has only the documented views
+  addCloseDetail(foxModel, { inspect: 'albedo' })
+  // @ts-expect-error coat controls are boolean
+  addCloseDetail(foxModel, { coat: 'fur' })
+  // @ts-expect-error close coat repeat size is numeric
+  addCloseDetail(foxModel, { tileSize: 'small' })
+  // @ts-expect-error close coat normal strength is numeric
+  addCloseDetail(foxModel, { normalStrength: 'soft' })
   const birdModel = animals.get('blackbird')
   if (birdModel) {
     // @ts-expect-error the simulator actor and rig must represent the same species
@@ -731,6 +1047,9 @@ animalGroup?.reset(animalView)
 animalGroup?.finish().calls satisfies number | undefined
 animalGroup?.dispose()
 loadAnimalWorld('assets/animals.glb') satisfies Promise<AnimalLibrary>
+loadAnimalSculpt('extras/sculpts',sculptKeys[0]) satisfies Promise<AnimalLibrary>
+// @ts-expect-error a regular animal key need not have an optional sculpt
+loadAnimalSculpt('extras/sculpts','honeybee')
 loadAnimalWorld('assets/animals.glb', 'assets/animals-far.glb', manager)
 disposeAnimalLibrary(animals)
 
@@ -770,7 +1089,13 @@ void invalidAnimalPose
 import { animalActivity, habitatRules, selectAnimals, type HabitatRule, type HabitatSite } from '../src/ecology.js'
 import { makeKestrelHunt, makeVoleHunt, type KestrelHuntState } from '../src/hunt.js'
 const summerMeadow = { biome: 'meadow', hour: 14, weather: 'cloud' } as const satisfies HabitatSite
+const centralMeadow = { biome: 'meadow', range: 'central' } as const satisfies HabitatSite
+const europeanMeadow = { biome: 'meadow', range: 'europe' } as const satisfies HabitatSite
+// @ts-expect-error habitat range is a closed key filter
+const invalidRange: HabitatSite['range'] = 'north'
 selectAnimals(summerMeadow) satisfies AnimalSpeciesKey[]
+selectAnimals(centralMeadow) satisfies RegionalAnimalKey[]
+selectAnimals(europeanMeadow) satisfies RegionalAnimalKey[]
 animalActivity('glow-worm', summerMeadow).active satisfies boolean
 habitatRules['alpine-salamander']?.start satisfies number | undefined
 const falconPack = await loadAnimalPack('assets', 'raptors', manager)

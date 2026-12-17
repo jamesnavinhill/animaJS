@@ -1,9 +1,11 @@
 import * as T from 'three'
 import {makeSurface,clamp,smooth,TAU} from '../src/frame.js'
 import {canopy,freePlot,shallows,fadeEdge} from './habitat.js'
+import {makeWake,makeReflection} from './wake.js'
+import {forest,flora} from './glade.js'
 import {SurfaceWriter,randomSeed} from './botany.js'
 
-const {sin,cos,min,max,hypot}=Math
+const {sin,cos,min,max,hypot,sqrt}=Math
 const black=new T.Color(0x211e19)
 const olive=new T.Color(0x364422),green=new T.Color(0x87a83e)
 const petal=new T.Color(0xfff1de),ochre=new T.Color(0xf4b434)
@@ -38,10 +40,15 @@ function meadow(field,random) {
     const gap=hypot(x/r,z/r*2.7)
     const g=clamp(0.35+0.18*sin(8.17*z+sin(12.13*x))+0.148*cos(14.4*x+z*2.342)+0.4*smooth(0.45,1.421,gap))
     shade.copy(soil).lerp(greenery,g)
+    if(field.wide){
+      shade.lerp(olive,.43+.147*sin(x*.93+z*2.441))
+      if(field.season==='autumn')shade.lerp(ochre,.093)
+    }
     if(water) shade.lerp(black,0.64*(1-smooth(-0.177,0.032,z/r)))
     const dapples=0.85+0.088*sin(9.1*x+1.6*cos(9.8*z))+0.055*sin(28.7*z+4*cos(16.1*x))
     w.vertex(x,height(x,z),z,shade,dapples)
-    uv.push(x*1.13,z*1.13)
+    const repeat=field.wide?.529:1.13
+    uv.push(x*repeat,z*repeat)
   })
   const mesh=w.mesh('Vegetated soil',{map:microtexture(random),roughness:0.937})
   mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -193,9 +200,34 @@ function siteArt(p,index,field,random) {
       if(i%3===0) leaf(w,px,py,pz,rise*0.594,rise*0.143,rise*0.581,a,shade)
       else blade(w,px,py,pz,rise,0.012,rise*0.42,a,shade)
     }
-  } else if(kind==='seed'||kind==='fruit') {
-    shade.setHex(kind==='seed'?0xcaab74:0x892c1d)
-    const r=kind==='seed'?0.0037:0.0131
+  } else if(kind==='bowl'){
+    const clay=new T.Color(0x9d462d),cream=new T.Color(0xe4caa2)
+    w.grid(36,9,(u,v)=>{
+      const r=.067+.014*sin(4.093*v)
+      w.vertex(x+r*cos(TAU*u),y+.041*(1-cos(1.44*Math.PI*v))*.5,z+r*sin(TAU*u),v>.4?cream:clay)
+    })
+    for(let i=0;i<56;i++){
+      const d=.058*random()**.5
+      w.lobe(x+d*cos(i*2.39),y+.032+.011*random(),z+d*sin(i*2.39),.008,.005,.006,
+        shade.setHex(0x874329).multiplyScalar(.64+.93*random()),6,4)
+    }
+  } else if(kind==='hay'||kind==='shoot'){
+    const r=kind==='hay'?.351:.148
+    for(let i=0;i<122;i++){
+      const a=i*2.399,d=r*sqrt(random()),px=x+d*sin(a),pz=z+d*cos(a)
+      const rise=r*(1-d/r*.81)*(.231+.545*random())
+      shade.setHex(kind==='hay'?0xa59140:0x84a344).multiplyScalar(.54+.83*random())
+      blade(w,px,field.height(px,pz),pz,rise,.016,r*.467,a,shade)
+    }
+  } else if(kind==='acorn'){
+    for(let i=0;i<7;i++){
+      const dx=x+random()*.23-.115,dz=z+random()*.11-.055
+      w.lobe(dx,y+.009,dz,.016,.009,.009,shade.setHex(0x97552e),8,5)
+      w.lobe(dx+.009,y+.011,dz,.008,.01,.01,shade.setHex(0x533928),8,5)
+    }
+  } else if(kind==='seed'||kind==='grain'||kind==='fruit') {
+    shade.setHex(kind==='fruit'?0x892c1d:0xcaab74)
+    const r=kind==='fruit'?.0131:.0037
     for(let i=0;i<4;i++) w.lobe(x+0.022*sin(i*1.63),y+r*0.53,z+0.023*cos(i*1.46),r,r*0.762,r,shade,8,4)
   } else return null
   return w.mesh(kind)
@@ -223,19 +255,26 @@ function droplets(r,random) {
 }
 export function makeFieldStage(scene,d,world) {
   const root=new T.Group(),r=d.spread,random=randomSeed(381635)
+  const wide=d.spread>3.32||d.focus==='badger'||d.focus==='hen'||d.focus==='domestic-cat'&&d.biome==='farmland'
   const height=(x,z)=>{
     const ripples=0.0012*sin(8.33*x+1.79*z)*cos(16.67*z)+0.0029*sin(x*3.43+3.94*z)
     const hill=0.079*smooth(0.54*r,3.1*r,-z)*sin(x*1.62+0.24*z)
     const shore=-z/r-0.023*sin(14*x/r)-0.018*cos(7.43*x/r)
-    const beach=d.water?0.158*smooth(0.112,0.306,shore):0
-    return ripples+hill-beach-(d.underwater?0.388:0)
+    const beach=d.water?(wide?.417:.158)*smooth(0.112,0.306,shore):0
+    const rise=wide?smooth(.44,1.43,hypot(x/r,z/r))*(.068+.029*cos(1.569*z+1.31*x)+.023*sin(3.21*x-.943*z))*r:0
+    const ridge=d.biome==='alpine'?r*(.031*sin(.91*x-.77*z)+.013*sin(1.524*z+.31*x)):0
+    return ripples+hill-beach+rise+ridge-(d.underwater?0.388:0)
   }
   const flight=d.focus==='barn-swallow'||d.focus==='common-pipistrelle'
   const ground=makeSurface({height:flight?(x,z)=>max(height(x,z),-.021):height})
   const water=makeSurface({origin:new T.Vector3(0,d.underwater?0:-0.021,0)})
-  const context={...d,height}
+  const context={...d,height,wide}
   const land=meadow(context,random)
-  root.add(land,undergrowth(context,random),clover(context,random))
+  const herbs=wide?flora(ground,random,r*.296,d.water,false,d):undergrowth(context,random)
+  root.add(land,herbs,clover(context,random))
+  const rings=wide?forest(root,randomSeed(139821),r*.47,d.biome):[]
+  // Blended grass edges and the waterline must sit over both tree layers.
+  for(const ring of rings)ring.renderOrder-=12
   const art=new Map()
   for(let i=0;i<world.patches.length;i++) {
     const p=world.patches[i],mesh=siteArt(p,i,context,random)
@@ -281,6 +320,8 @@ export function makeFieldStage(scene,d,world) {
     if(last!==id) {
       last=id
       scene.background=dim?twilight:sky
+      for(const ring of rings)ring.material.color.setHex(dim?0x2d4669:wet?0x88a1aa:hour>18?0xffdaae:0xffffff)
+      herbs.material.color.setHex(dim?0x678090:wet?0x97ad91:0xffffff)
       const evening=smooth(14,19,hour)
       skyTint.setHex(dim?0x183044:d.underwater?0x26554a:d.water?0x43695a:wet?0x42573d:0x6a8044)
       scene.fog.color.copy(skyTint)
@@ -290,7 +331,7 @@ export function makeFieldStage(scene,d,world) {
       rim.color.setHex(dim?0x74a8ff:0xffedc1)
       light.color.setHex(dim?0x92b9e8:d.underwater?0x9fe5db:0xe6f0ff)
       light.intensity=dim?1.95:cloud?2.36:1.75
-      land.material.roughness=wet?0.657:0.949
+      land.material.roughness=wet?0.842:0.949
       land.material.color.setHex(dim?0x687d8d:wet?0x879879:0xffffff)
     }
     const x=actor?.x??0,z=actor?.z??0
@@ -312,11 +353,32 @@ export function makeFieldStage(scene,d,world) {
       marker.position.set(observer.x,height(observer.x,observer.z)+0.008,observer.z)
     }
   }
+  let wake,reflection
+  const trail={elevation:.006}
+  function surfaceActivity(t,actor,model,pose,eye,wideView){
+    if(!pose?.afloat||wideView||!model?.distant){
+      if(wake)wake.mesh.visible=false
+      if(reflection)reflection.mesh.visible=false
+      return
+    }
+    const length=model.span*.786*actor.scale
+    if(!wake) {wake=makeWake(null,water);root.add(wake.mesh)}
+    trail.uv=pose.uv;trail.heading=actor.heading;trail.up=pose.up
+    trail.drive=clamp(hypot(actor.vx,actor.vz)/world.profiles[actor.key].speed)
+    wake.update(t,true,null,trail,length)
+    if(reflection?.model!==model){
+      reflection?.dispose()
+      reflection=makeReflection(model,water,water)
+      root.add(reflection.mesh)
+    }
+    reflection.update(pose,eye,t,length,world.site.hour)
+  }
   function dispose() {
+    reflection?.dispose();wake?.dispose()
     sun.shadow.dispose()
     rain.lines.geometry.dispose();rain.lines.material.dispose()
     sky.dispose();twilight.dispose();freePlot(root)
     scene.background=scene.fog=null
   }
-  return {root,ground,water,land,update,dispose}
+  return {root,ground,water,land,update,surfaceActivity,dispose}
 }

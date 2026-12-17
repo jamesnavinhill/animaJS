@@ -133,9 +133,10 @@ export function makeInsectGroup(parent, model, capacity, batchFar=false) {
         .addScaledVector(body.up, -pose.contact.y).addScaledVector(body.across, -pose.contact.z)
     }
     basis.makeBasis(body.forward, body.up, body.across).setPosition(body.position).premultiply(inverse)
-    if(pose.scale!=null) {
-      if(!(pose.scale>0&&Number.isFinite(pose.scale))) throw new RangeError('Invalid animal scale')
-      basis.scale(size.setScalar(pose.scale))
+    if(pose.scale!=null||pose.aspect!=null) {
+      const height=pose.scale??1,length=height*(pose.aspect??1)
+      if(!(height>0&&length>0&&Number.isFinite(height+length))) throw new RangeError('Invalid animal scale')
+      basis.scale(size.set(length,height,height))
     }
     const d2=view?view.eye.distanceToSquared(body.position):0
     const far = low && view && d2 > (view.nearSpans * model.span) ** 2

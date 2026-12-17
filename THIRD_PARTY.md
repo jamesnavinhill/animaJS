@@ -1,6 +1,10 @@
 # Credits and redistribution
 
-The [MIT license](LICENSE) covers animaJS code, documentation and original geometry. The 108 original models consist of 12 butterflies, nine lowland insects and 87 animals in the [wildlife packs](assets/animals.json). Each original GLB contains the full license in `asset.extras.license`. All gallery images and animations are renders of the models in this repository.
+The [MIT license](LICENSE) covers animaJS code, documentation and original geometry. The 200 original models consist of 12 butterflies, nine lowland insects and 179 animals in the [wildlife packs](assets/animals.json). Each original GLB contains the full license in `asset.extras.license`. All gallery images and animations are renders of the models in this repository.
+
+## Optional sculpted animals
+
+The twelve alternatives in [extras/sculpts](https://github.com/maxliebscher/animaJS/tree/main/extras/sculpts) start with AI-generated meshes and colour textures from [Tripo Studio](https://www.tripo3d.ai/). The animaJS versions include reduced and reposed surfaces, new skinning weights, fitted joint locations, transferred colour and an independent low-resolution mesh. They use the same motion code as the corresponding base animals. The project applies the MIT license to these files to the extent of the rights held by the authors. See [Tripo Terms of Service, section 5.2](https://www.tripo3d.ai/terms) for the origin of the generated material. The original Studio exports are excluded.
 
 ## Insect World
 
@@ -13,6 +17,8 @@ The [core manifest](assets/insects.json) records eight adaptations with their so
 [Three.js](https://github.com/mrdoob/three.js) is a peer dependency. The Pages and offline builds bundle Three.js and its GLTF loader. Both include the [complete Three.js notice](assets/credits/Three.txt).
 
 ## Motion references
+
+[How the animals move](docs/MOTION.md) lists the data, authors, licenses and transformations behind the fitted horse, cattle, cat, mouse and other motion curves. Credit the cited datasets when redistributing these derived curves.
 
 The articulated cat and fox use original procedural poses, joint weights, inverse kinematics and contact curves. The following references helped tune anatomy, timing and footfall order.
 

@@ -217,7 +217,110 @@ function dipteran(midge,far) {
     anchors:{mouth:metres(midge?[1.16,-0.13,0]:[3.37,-1.03,0])}}
 }
 
+// Male Lamprohiza splendidula, in millimetres. The eyes sit under two
+// windows in the pronotum. The hardened forewings stay open in flight.
+function lesserGlowWorm(far) {
+  const root=new T.Group(),body=part(root,'body')
+  const chestnut=rgb(0x56352a),edge=rgb(0x926142),charcoal=rgb(0x291e1a)
+  const bronze=rgb(0x8c6441),ink=rgb(0x201c17),mix=rgb(0)
+  const shell=(x,y,z,ny,nz,u,v)=>mix.copy(chestnut)
+    .lerp(charcoal,.26+.35*ease(.24,.96,ny)).lerp(edge,ease(.68,.996,abs(nz))*.82)
+    .multiplyScalar(.92+.079*cos(51*x+8*v))
+  loft(body,[[-.84,0,.24,.68],[-.44,.031,.674,1.171],[.66,.055,.841,1.313],
+    [1.73,.062,.759,1.243],[2.28,.031,.51,1.012],[2.38,.043,.125,.439]],far?7:23,far?8:28,shell)
+  const abdomen=part(root,'abdomen',metathorax),lantern=part(root,'lantern',organ)
+  const width=u=>1.245*(.897+.103*sin(u*3.14159))*(1-.937*ease(.783,1,u))
+  grid(abdomen,far?17:72,far?8:24,(u,v,put)=>{
+    const a=cos(tau*v),b=sin(tau*v)
+    const plate=.901+.099*ease(-.86,.06,sin(u*7*tau+.15))
+    const colour=mix.copy(charcoal).lerp(chestnut,.56+.227*a)
+      .lerp(bronze,.58*ease(.858,.984,abs(b))+.31*ease(.8,.98,cos(7*u*tau)))
+    if(u>.557&&u<.859&&a<-.609)colour.lerp(rgb(0xc8bc87),.86)
+    put(-.46-4.12*u,-.05-.049*u+.682*plate*a*(1-.866*ease(.832,1,u)),plate*width(u)*b,colour)
+  },true)
+  // Two separate ventral light fields. The pale plates remain visible
+  // under the luminous layer when the animal stops signalling.
+  for(const band of [4,5]) {
+    const u=(band+.5)/7,x=-.46-4.12*u
+    grid(lantern,far?3:8,far?8:18,(s,v,put)=>{
+      const h=cos(tau*v),z=width(u)*.89*sin(tau*v)*(1-.26*(2*s-1)**6)
+      const y=-.81+.39*(z/width(u))**2+.064*h
+      put(x+.529*(s-.5),y,z,s<.24?0xc2ec5d:0xecff97)
+    })
+  }
+  // Hood with a continuous rim and translucent-looking paired windows.
+  loft(body,[[1.81,.345,.36,1.205],[2,.431,.508,1.357],[2.45,.483,.557,1.472],
+    [3.226,.39,.597,1.384],[3.92,.293,.485,1.098],[4.32,.219,.254,.633],
+    [4.464,.162,.083,.05]],far?10:29,far?10:44,(x,y,z,ny,nz,u)=>{
+    const window=((x-3.604+.19*abs(z))/.481)**2+((abs(z)-.777)/.426)**2
+    const stripe=ease(.774,.995,abs(nz))+.79*ease(.791,.961,u)
+    const col=mix.copy(chestnut).lerp(bronze,min(1,.28+.69*stripe))
+    if(ny>0)col.lerp(ink,.98*ease(1.295,.854,window)).lerp(rgb(0xdda966),.57*ease(1.32,.731,window)*ease(.66,1,u))
+    return col
+  })
+  oval(body,[3.446,-.067,0],[.741,.427,.87],0x352317,far?6:14)
+  for(const side of [-1,1]) {
+    const suffix=side<0?'L':'R'
+    const s=(x,y,z,r)=>[x,y,side*z,r]
+    oval(body,s(3.478,-.13,.77).slice(0,3),[.6,.532,.507],0x120f0e,far?7:20,[0,-.242*side,-.11])
+    if(!far){
+      oval(body,[3.836,.009,1.144*side],[.09,.054,.051],0xc1bd9b,9)
+      oval(body,[3.67,-.257,1.248*side],[.048,.023,.023],0x8c7869,6)
+      sweep(body,[s(3.8,-.292,.144,.101),s(4.05,-.434,.277,.082),s(4.344,-.44,.283,.053)],7,5,0x84633e)
+    }
+    const feeler=[s(3.907,-.176,.65,.081),s(4.239,-.143,.843,.063),s(4.708,.026,1.29,.061),
+      s(5.129,.126,1.813,.057),s(5.681,-.077,2.369,.044),s(5.879,-.312,2.581,.017)]
+    sweep(body,feeler,far?6:32,far?3:6,u=>mix.copy(bronze).lerp(ink,.35+.298*u+.177*cos(tau*10*u)))
+    const cover=part(root,'elytron'+suffix,[1.654,.671,.837*side])
+    grid(cover,far?11:34,far?8:22,(u,v,put)=>{
+      const a=cos(tau*v),b=sin(tau*v)
+      const w=(.719+.047*sin(3.1416*u))*(1-.884*ease(.846,1,u))
+      const margin=ease(.733,.973,abs(b))
+      const ridge=sin(15*b+1.267*u)
+      const y=.673-.35*u+.271*(1-b*b)+.058*a+.024*ridge+.197*sin(3.142*u)
+      const col=mix.copy(charcoal).lerp(chestnut,.5+.13*ridge+.079*cos(39*u+31*v))
+        .lerp(edge,.26*margin+.16*ease(.93,1,u))
+      put(1.788-6.349*u,y,side*(.768+w*b-.467*ease(.78,1,u)),col)
+    },side<0)
+    const wing=part(root,'silkwing'+suffix,[1.046,.383,1.061*side])
+    function membranePoint(u,b) {
+      const camber=(.753+.439*u)*Math.max(0,sin(Math.PI*u))**.589
+      return [1.062-3.322*u-.686*camber+b*camber*(b<0?1.19:.984),
+        .378+.274*sin(3.14*u)-.122*b*b+.18*u*b,side*(1.053+5.908*u)]
+    }
+    grid(wing,far?9:31,far?6:14,(u,v,put)=>{
+      const a=sin(tau*v),b=cos(tau*v),p=membranePoint(u,b)
+      p[1]+=.008*a
+      put(...p,mix.setHex(0xc0ad80).lerp(chestnut,.092+.72*ease(.75,.981,abs(b))))
+    },side<0)
+    for(const [low,high,x0,x1] of (far?[[0,1,.96,.96]]:[
+      [0,1,.99,.97],[0,.922,.62,.426],[0,.96,-.48,.06],[.036,.906,-.76,-.88],
+      [.45,.81,.54,.99],[.53,.968,-.134,-.485],[.23,.69,-.61,-.992]])){
+      const path=Array.from({length:7},(_,i)=>{
+        const u=i/6
+        return [...membranePoint(low+(high-low)*u,x0+(x1-x0)*u),.028-.014*u]
+      })
+      sweep(wing,path,far?6:13,3,0x795b3b)
+    }
+    const legs=part(root,'legs'+suffix,[.848,-.456,.66*side])
+    for(let i=0;i<3;i++){
+      const bend=1-i
+      const x=1.97-i*1.03
+      const foot=x+1.031*bend-1.144
+      const chain=[s(x,-.369,.597,.152),s(x+.62*bend,-.578,1.324,.16),
+        s(x+.883*bend,-.939,1.67,.121),s(foot,-1.638-.143*bend,1.634,.079),
+        s(foot-.483,-1.816-.211*bend,1.755,.047),s(foot-.743,-1.763-.236*bend,1.847,.018)]
+      sweep(legs,chain,far?6:21,far?3:7,u=>mix.copy(chestnut).lerp(bronze,.55-.157*cos(tau*5*u)).lerp(ink,ease(.679,1,u)))
+      if(!far)oval(legs,chain[2].slice(0,3),[.144,.134,.116],0x70472e,8)
+    }
+  }
+  return {root,span:.0141,fit:.0113,foot:-.002071,focus:[.00034,-.00015,0],
+    anchors:{mouth:metres([4.24,-.364,0]),lantern:metres(organ),abdomen:metres(metathorax)}}
+}
+const metathorax=[-.437,-.021,0],organ=[-3.395,-.795,0]
+
 export function buildTwilight(key,far=false) {
+  if(key==='lesser-glow-worm') return lesserGlowWorm(far)
   if(key==='common-pipistrelle') return pipistrelle(far)
   if(key==='common-midge'||key==='common-mosquito') return dipteran(key==='common-midge',far)
   throw new RangeError('Unknown twilight species')

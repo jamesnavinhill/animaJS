@@ -100,9 +100,10 @@ export function sweep(target,path,rows,cols,colour) {
 
 // Guard hairs sample the already sculpted surface and follow its grain.
 // They share the base normal and draw with the same opaque joint material.
-export function fur(surface,amount,length,width,flow=-1,seed=41) {
+export function fur(surface,amount,length,width,flow=-1,seed=41,limit=1) {
   const {mesh,rows,cols}=surface
   const {position,normal,color}=mesh.geometry.attributes
+  const source=mesh.userData.bind?new Uint32Array(amount):null
   const pos=[],norm=[],rgb=[],n=V(),p=V(),end=V(),side=V(),tangent=V(),c=new T.Color()
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const push=(q,v)=>{
@@ -111,7 +112,8 @@ export function fur(surface,amount,length,width,flow=-1,seed=41) {
     rgb.push(c.r*v,c.g*v,c.b*v)
   }
   for(let i=0;i<amount;i++){
-    const u=1+Math.floor(random()*(rows-2)),j=Math.floor(random()*cols),index=u*cols+j
+    const u=1+Math.floor(random()*(rows-2)*limit),j=Math.floor(random()*cols),index=u*cols+j
+    if(source)source[i]=index
     n.fromBufferAttribute(normal,index).normalize()
     p.fromBufferAttribute(position,index)
     tangent.fromBufferAttribute(position,index+flow*cols).sub(p)
@@ -133,5 +135,7 @@ export function fur(surface,amount,length,width,flow=-1,seed=41) {
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-  mesh.parent.add(new T.Mesh(geo,material()))
+  const hair=new T.Mesh(geo,material())
+  if(source)hair.userData.bind=(p,i,ids,w)=>mesh.userData.bind(p,source[Math.floor(i/3)],ids,w)
+  mesh.parent.add(hair)
 }

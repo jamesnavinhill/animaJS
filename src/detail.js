@@ -1,8 +1,9 @@
 import {BufferAttribute,BufferGeometry,Vector3} from 'three'
 import {animalSpecies} from './animals.js'
+import {groom,plume} from './groom.js'
 
-// Optional authoring pass at load time. No shaders, textures or additional
-// draws. A single shared copy is kept only for the models the host requests.
+// Optional authoring pass at load time. The fibre mesh and its material
+// are shared between instances. No additional draws or per-frame work.
 const {sin,sqrt,max,min}=Math
 function seedOf(text) {
   let h=31623
@@ -12,12 +13,23 @@ function seedOf(text) {
 
 function fibers(part,model,amount) {
   const {geo}=part,a=geo.attributes
-  if(!a.position||!a.normal||!a.color||a.color.itemSize!==3||a.uv||part.mat.transparent) return part
+  if(!a.position||!a.normal||!a.color||a.color.itemSize!==3||part.mat.transparent) return part
   const p=a.position,n=a.normal,c=a.color,skinned=!!a.skinWeight
+  // A skinned mammal may carry an authored base colour on TEXCOORD_0.
+  // Leave unsupported UV layouts untouched.
+  if(a.uv&&(!skinned||model.kind!=='mammal'||!part.mat.map||part.mat.map.channel!==0||a.uv.itemSize!==2))return part
   const bird=model.kind==='bird',bat=model.key==='common-pipistrelle'
-  const hedgehog=model.key==='hedgehog'
+  const hedgehog=model.key==='hedgehog',hooved=animalSpecies[model.key]?.motion==='hoof'
   const size=bird?animalSpecies[model.key].length:model.span
   const facial=part.part==='head'
+  const wool=hooved&&['sheep','wool-ram','lamb','llama','alpaca'].includes(model.anchors.type)
+  const horse=hooved&&['bay','grey','draft','pony','foal','donkey'].includes(model.anchors.type)
+  const hog=hooved&&['pig','piglet','saddleback-pig'].includes(model.key)
+  const stride=animalSpecies[model.key]?.motion==='stride'
+  const swimmer=animalSpecies[model.key]?.pack==='riverbank'||model.key==='otter'
+  const persian=model.key.startsWith('persian-'),forest=model.key.startsWith('norwegian-')
+  const longhair=persian||forest,siam=model.key.startsWith('siamese-')
+  const bodyLength=persian?.044:forest?.031:siam?.0051:swimmer?.0043:hog?.0039:horse?.0048:wool?.0144:hooved?.0086:stride?.0092:.011
   const count=p.count,nt=part.triangles
   const A=new Vector3(),B=new Vector3(),C=new Vector3(),N=new Vector3(),D=new Vector3()
   const across=new Vector3(),tip=new Vector3(),tint=new Vector3()
@@ -34,11 +46,14 @@ function fibers(part,model,amount) {
     const face=facial||skinned&&bone===4
     const front=(A.x+B.x+C.x)/3
     // Keep eyes, hard bills, whiskers, webbing, soles and spine tips clear.
-    const soft=(!bat||bone===0)&&(!skinned||bone<5||bone>=10&&bone<18&&!hedgehog||
+    const muzzle=hooved&&bone===4&&a.skinIndex.getY(u)===13&&a.skinWeight.getY(u)>.117
+    const bare=swimmer&&model.key!=='otter'&&bone>=10&&bone<18
+    const orbital=bird&&face&&front>-.009*size
+    const soft=!orbital&&!bare&&(!bat||bone===0)&&(!hooved||bone!==12&&bone!==13&&!muzzle&&bone<34)&&(!skinned||bone<5||bone>=10&&bone<18&&!hedgehog||
       bone>=18&&(bone-18)%4<2)&&(!bird||!face||front<size*0.069)&&
-      (!face||!skinned||front<(model.anchors.head?.[0]??0)+size*0.048)&&
+      (!face||!skinned||front<(model.anchors.head?.[0]??0)+size*(stride?.059:0.048))&&
       (!hedgehog||bone===4)&&c.getY(u)>0.0014&&c.getY(u)<0.978
-    if(soft) total+=B.sub(A).cross(C.sub(A)).length()
+    if(soft)total+=B.sub(A).cross(C.sub(A)).length()*(face&&hooved?3.7:face&&stride?2.36:1)
     area[i]=total
   }
   if(!(total>0))return part
@@ -51,6 +66,7 @@ function fibers(part,model,amount) {
     return dst
   }
   const position=grow(p),normal=grow(n),color=grow(c)
+  const uv=a.uv?grow(a.uv):null
   const ids=skinned?grow(a.skinIndex,Uint16Array):null
   const blend=skinned?grow(a.skinWeight):null
   const index=new (mass>65535?Uint32Array:Uint16Array)(3*(nt+amount))
@@ -110,20 +126,37 @@ function fibers(part,model,amount) {
     if(N.lengthSq()<0.5)N.set(0,1,0)
     const primary=a.skinIndex?.getX(u)
     const small=facial||skinned&&primary===4
-    const tuft=skinned&&primary>=10&&primary<18
-    const length=size*(bird?0.014:bat?0.0045:tuft?0.017:0.011)*(small?0.42:1)*(0.42+random()*0.927)
-    const breadth=length*(bird?0.178:0.098)*(0.71+0.38*random())
+    const tuft=skinned&&primary>=10&&primary<18&&!hooved
+    const fringe=longhair?(small?.354:primary===3?1.128:primary>=18?.552:.956):small?stride?.351:.427:1
+    const length=size*(bird?.014:bat?.0045:tuft?longhair?.047:siam?.008:.017:bodyLength)*fringe*(.42+random()*.927)
+    const breadth=length*(bird?.178:longhair?.057:stride?.079:.098)*(.71+.38*random())
     const bend=0.11*sin(A.x*56/size+A.y*40/size)+0.13*(random()-0.5)
-    D.set(-1,-0.23+0.158*N.y,bend).projectOnPlane(N)
+    if(bird){
+      const throat=part.part==='neck'
+      D.set(throat?-.32:-1,throat?-1:-.39,bend).projectOnPlane(N)
+    }else if(hooved){
+      const throat=primary===3||primary===11
+      const angle=small?-model.anchors.skullTilt:throat?.861:primary>=18?1.413:.304
+      D.set(-Math.cos(angle),-sin(angle)+.181*N.y,bend).projectOnPlane(N)
+    }else if(longhair&&!tuft){
+      D.set(small?-.83:primary===3?-.396:-.639,-.938+.91*N.y,bend+.1*sin(A.x*114/size)+N.z*.121).projectOnPlane(N)
+    }else D.set(-1,-0.23+0.158*N.y,bend).projectOnPlane(N)
     if(D.lengthSq()<1e-5) D.set(0,-1,bend).projectOnPlane(N)
     D.normalize()
     across.crossVectors(N,D).normalize()
     D.addScaledVector(across,bend)
-    tip.copy(A).addScaledVector(D,length).addScaledVector(N,length*(bird?0.17:0.29+0.18*random()))
-    const gain=(bird?0.74:0.59)+(bird?0.72:0.93)*random()
+    tip.copy(A).addScaledVector(D,length).addScaledVector(N,length*(bird?0.17:stride?.179+.17*random():0.29+0.18*random()))
+    const gain=(bird?0.74:hooved?.722:longhair?.837:stride?.746:0.59)+(bird?0.72:hooved?.623:longhair?.282:stride?.531:0.93)*random()
     if(bird) tint.addScalar(0.0027*random())
     const first=count+3*i
     if(skinned)weight(first,u,v,w,l,m,h)
+    if(uv){
+      // A triangle never crosses a UV seam. Its strand takes the colour
+      // at the root, even when the tip lies in a different UV island.
+      const x=l*uv.getX(u)+m*uv.getX(v)+h*uv.getX(w)
+      const y=l*uv.getY(u)+m*uv.getY(v)+h*uv.getY(w)
+      for(let j=first;j<first+3;j++)uv.setXY(j,x,y)
+    }
     for(let j=0;j<3;j++){
       const k=first+j
       const light=gain*(j===2?1.26:j===1?0.78:0.94)
@@ -141,19 +174,30 @@ function fibers(part,model,amount) {
   }
   const g=new BufferGeometry()
   g.setAttribute('position',position).setAttribute('normal',normal).setAttribute('color',color)
+  if(uv)g.setAttribute('uv',uv)
   if(skinned)g.setAttribute('skinIndex',ids).setAttribute('skinWeight',blend)
   g.setIndex(new BufferAttribute(index,1))
   return {...part,geo:g,triangles:part.triangles+amount}
 }
 
-export function addCloseDetail(model,{density=1}={}) {
+export function addCloseDetail(model,{density=1,coat=true,tileSize,normalStrength,inspect}={}) {
   if(!model?.parts||!(density>0&&density<=2)) throw new TypeError('Expected an animal model and density in (0, 2]')
+  if(tileSize!=null&&(!Number.isFinite(tileSize)||tileSize<.004||tileSize>2)||
+     normalStrength!=null&&(!Number.isFinite(normalStrength)||normalStrength<0||normalStrength>2))
+    throw new RangeError('Expected tile size in [0.004, 2] metres and normal strength in [0, 2]')
   if(model.close||model.lod===1||!['bird','mammal'].includes(model.kind)) return model
   const budget=model.kind==='bird'?{body:3740,head:1460,mantle:2190,neck:1180}:
     model.key==='hedgehog'?{body:1648}:model.key==='common-pipistrelle'?{body:1372}:
-    model.anchors.skin?{body:11540}:{body:4760,head:2136,tail:model.key==='edible-dormouse'?2420:346}
-  const parts=model.parts.map(part=>Object.hasOwn(budget,part.part)?
-    fibers(part,model,max(1,Math.floor(budget[part.part]*density))):part)
+    model.anchors.skin?{body:/^(persian|norwegian)-/.test(model.key)?17840:11540}:{body:4760,head:2136,tail:model.key==='edible-dormouse'?2420:346}
+  const hoof=animalSpecies[model.key]?.motion==='hoof'
+  const parts=model.parts.map(part=>{
+    if(!Object.hasOwn(budget,part.part))return part
+    const p=fibers(part,model,max(1,Math.floor(budget[part.part]*density)))
+    if(!coat||p===part||model.key==='common-pipistrelle')return p
+    if(model.kind==='bird'&&part.part!=='head'&&model.anchors.width)return plume(p,model,{tileSize,normalStrength,inspect})
+    if(!model.anchors.skin)return p
+    return groom(p,model,hoof,{tileSize,normalStrength,inspect})
+  })
   if(parts.some((p,i)=>p!==model.parts[i])) {
     model.close={...model,parts,distant:undefined}
     model.radius=max(model.radius,model.span*0.863)

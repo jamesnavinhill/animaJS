@@ -21,6 +21,10 @@ export type MakeWildlifePoseOptions<K extends WildlifeSpeciesKey = WildlifeSpeci
     water?: InsectSurface
   } : never
 
+/**
+ * Sampled rig pose. Depending on the animal, optional data can include
+ * articulated paw/hoof contacts, airborne flight, or vertical rise.
+ */
 export type WildlifePoseSampler = (seconds?: number) => AnimalPose | null
 
 /** Adapt one persistent simulator actor to the matching animal rig. */

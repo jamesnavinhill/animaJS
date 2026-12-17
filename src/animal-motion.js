@@ -7,6 +7,9 @@ import { makeTwilight } from './twilight.js'
 import { makeFreshwater } from './freshwater.js'
 import { makeGastropod } from './gastropods.js'
 import { makeWoodland } from './woodland.js'
+import { makeBankMammal } from './riverbank.js'
+import { makeMustelid } from './mustelids.js'
+import { makeUngulate } from './ungulates.js'
 import { makeReptile } from './reptiles.js'
 import { makeLitter } from './litter.js'
 import { makeFrog } from './frogs.js'
@@ -21,13 +24,16 @@ const factories={dragonfly:makeDragonfly,bumblebee:makeBumblebee,'ground-beetle'
 export function makeAnimalMotion(options={}) {
   const {model,phase=0}=options, key=model?.key
   if(!model?.parts || !Object.hasOwn(animalSpecies,key) || !Number.isFinite(phase)) throw new TypeError('Expected an animal model and a finite phase')
-  const {pack,kind}=animalSpecies[key]
+  const {pack,kind,motion}=animalSpecies[key]
+  if (pack==='riverbank'||pack==='burrows'&&motion==='amble') return makeBankMammal(options)
+  if (pack==='mustelids') return makeMustelid(options)
+  if (motion==='hoof') return makeUngulate(options)
   if (kind==='bird') return makeBird(options)
   if (pack==='twilight') return makeTwilight(options)
   if (pack==='freshwater') return makeFreshwater(options)
   if (pack==='gastropods') return makeGastropod(options)
-  if (pack==='carnivores') return makeCarnivore(options)
-  if (pack==='woodlandEdge') return makeWoodland(options)
+  if (motion==='stride') return makeCarnivore(options)
+  if (pack==='woodlandEdge'||motion==='bound') return makeWoodland(options)
   if (pack==='reptiles') return makeReptile(options)
   if (pack==='mammals') return makeMammal(options)
   if (pack==='litter') return makeLitter(options)

@@ -29,7 +29,7 @@ export function makeBirdSupport(model,surface) {
     surface.sample(x,z,t,sample)
     return out.copy(sample.position)
   }
-  return function plant(pose,t,base) {
+  return function plant(pose,t,base,bob=0) {
     const {forward,up,across,uv}=pose
     // Invert the local tangent map once. The chart can be rotated or
     // curved, so world X/Z and a metre along the surface need not agree.
@@ -50,7 +50,7 @@ export function makeBirdSupport(model,surface) {
       let extent=Infinity
       for(const toe of sole) {
         target.copy(forward).multiplyScalar(toe.x*m[0]+toe.y*m[4]+m[12])
-          .addScaledVector(across,toe.z+m[14])
+          .addScaledVector(across,toe.z+toe.y*m[6]+m[14])
         let x=uv.x+target.dot(u),z=uv.y+target.dot(v)
         for(let i=0;i<3;i++) {
           read(x,z,t,point).sub(base.position)
@@ -62,7 +62,7 @@ export function makeBirdSupport(model,surface) {
         }
         // Local toe.y is negative. The shortest reach touches one toe
         // down and keeps the remaining toes clear of the surface.
-        extent=Math.min(extent,(point.dot(up)+model.foot+lift-m[13]-toe.x*m[1])/toe.y)
+        extent=Math.min(extent,(point.dot(up)+model.foot-bob+lift-m[13]-toe.x*m[1])/toe.y)
       }
       if(extent>0&&extent<Infinity) m[5]=extent
     }

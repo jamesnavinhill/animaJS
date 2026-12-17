@@ -1,47 +1,64 @@
 # Rendering and performance
 
-Tests ran in Chrome on Windows with Three.js 0.185.1, Node.js 24 and Playwright 1.60.0. WebGL 2 used ANGLE D3D11 on an NVIDIA GeForce RTX 3080 Laptop GPU. WebGPU used the native NVIDIA adapter. The test rejects a WebGL fallback when native WebGPU is requested. The model and simulation tests for all 171 animals also passed in a separate Node.js installation with Three.js 0.187.0.
+These runs used Chrome on Windows, Three.js 0.185.1, Node.js 24 and Playwright 1.60.0. WebGL 2 used ANGLE D3D11 on an NVIDIA GeForce RTX 3080 Laptop GPU. WebGPU used the native NVIDIA adapter. The test rejects a WebGL fallback when native WebGPU is requested.
 
 ## Distant draws
 
 [Watch the flock](https://maxliebscher.github.io/animaJS/?species=starling&activity=flock) or [load the small GLB on its own](API.md#load-just-the-distant-models). In the distant rendering test, 18 flying starlings took eight ordinary instanced draws or one combined draw with `batchFar`. Both submitted 20,412 triangles.
 
-`npm run batch` magnifies the distant geometry to make errors visible. On each renderer, 110 paired frames compare a two-level pack using ordinary instancing against its distant file alone with batching enabled. The frames cover single animals, groups, an empty submission and a return to one animal. In 49 pairs per renderer the draw count fell. Triangle counts matched. The largest mean of the per-pixel maximum colour-channel differences, normalised by foreground area, was under 0.69 on an 8-bit scale.
+`npm run batch` magnifies the distant geometry to make errors visible. On each renderer, 110 paired frames compare a two-level pack using ordinary instancing against its distant file alone with batching enabled. The frames cover single animals, groups, an empty submission and a return to one animal. In 43 pairs per renderer the draw count fell. Triangle counts matched. The largest mean of the per-pixel maximum colour-channel differences, normalised by foreground area, was under 0.69 on an 8-bit scale.
 
 Choose a capacity close to the expected visible population. The optional batched mesh duplicates vertex data for rigid parts. Small skinned models use a shared joint palette for groups of up to 16 animals, limited to 240 joints per draw. Dense groups of one species can be more efficient with the default instancing. Both paths skip empty draws.
 
 ### File sizes
 
-The 54 GLBs total 105,727,200 bytes. All 27 distant files together total 8,679,676 bytes. A flock can start with one 375,172-byte file. The online lab requests a pair on first use and retains loaded packs. The offline lab embeds every file to support opening it directly from disk. File sizes, model counts and checksums are in the [core](../assets/insects.json), [extended](../assets/extended.json) and [wildlife](../assets/animals.json) manifests.
+The 84 standard GLBs total 214,862,576 bytes. The 42 distant files together total 13,650,200 bytes. A flock of farmland birds can start with one 376,804-byte file. File sizes, model counts and checksums are in the [core](../assets/insects.json), [extended](../assets/extended.json) and [wildlife](../assets/animals.json) manifests.
+
+The online specimen viewer requests a standard pair or one optional sculpt on first use and retains a small number of recent packs. The self-contained lab embeds all standard files. The [12 optional GLBs](https://github.com/maxliebscher/animaJS/tree/main/extras/sculpts) add 22,301,096 bytes if you download all of them. A single sculpt includes both levels and a 2K JPEG base colour image. Decoded GPU memory depends on texture format and mipmaps.
 
 ## Collection coverage
 
-- `npm test` covers assembly, motion, deterministic replay, shared resources and the TypeScript API. Each of the 27 distant files also works alone. All 56 birds support their habitat pose and flight. Articulated models keep the same pose at shared timestamps on 30, 60 and 120 Hz clocks, including inverted terrain.
-- `npm run collection` covers every model on a plane at 3.2 s and on a globe at 1.16 s, at 640 × 416 on both renderers. The 684 comparisons match time, camera, wind, season, weather and hour against a hidden control. The near views used 1–11 animal draws and 2,213–46,934 triangles. With close detail active, the swimming swan used six draws and 34,412 triangles. The cat used one draw and 45,480 triangles. The Roman snail used one draw and 35,226 triangles. Water ripples, reflections and shadows have separate counters.
-- `npm run ecology` exercises 21 cases per renderer, including weather, moisture, water access, light pollution, activity filters, harvesting, hunting, mobile layout and occlusion. The hunter samples the target's actual position at impact. A successful strike keeps the vole at the feet. A hidden or out-of-range target can escape.
-- `npm run check:pages` verifies the built site under the repository path. The default view should request just the two core GLBs. It also checks the birds menu, every model pack, a hunt, swimming, a snail, the cat’s pounce, the school of fish and the minimal scene. The live check samples packs on demand.
+- `npm test` covers assembly, motion, deterministic replay, shared resources and the TypeScript API. Each of the 42 distant files also works alone. Birds have habitat and flight poses except for the grounded chick. Motion checks include contact on slopes and inverted terrain, replay across different frame rates, growing young and limb continuity.
+- The [sculpt tests](https://github.com/maxliebscher/animaJS/blob/main/test/sculpts.test.mjs) bind each GLB and sample every supported action at both resolutions. They also measure edge stretch in selected poses. A separate horse test samples 24 poses each for walk, trot, canter, gallop, jump and grazing. The [feline tests](https://github.com/maxliebscher/animaJS/blob/main/test/carnivores.test.mjs) follow the raised paw through three grooming strokes and a pause at 120 samples per second.
+- `npm run collection` covers every model on a plane at 3.2 s and on a globe at 1.16 s, at 640 × 416 on both renderers. The 1,052 comparisons match time, camera, wind, season, weather and hour against a hidden control. Near views used 1–11 animal draws and 2,213–63,600 triangles. The swimming swan used six draws and 34,412 triangles. The domestic cat used one draw and 53,471 triangles, the horse one and 51,784, and the Roman snail one and 35,226. Ripples, reflections and shadows have separate counters.
+- `npm run ecology` exercises 21 cases per renderer, including weather, moisture, water access, light pollution, activity filters, harvesting, hunting, mobile layout and occlusion. The hunter samples the target's position at impact. A hidden or out-of-range target can escape.
+- `npm run check:pages` verifies the built site under the repository path. The default view should request just the two core GLBs. It also checks the birds menu, every model pack, the optional sculpts, a hunt, swimming, a snail, the cat’s pounce, the school of fish and the minimal scene. The live check samples packs on demand.
 - `npm run qa` covers offline use, notices, renderer switching, four minimal-host views, 14 viewport sizes and 64 core specimen views. A paused viewer with no changes submits no frames. Playback uses a 30 or 60 fps cap.
 
 ## Living habitats
 
-[Try the twelve studies](WILDLIFE.md#try-the-encounters) or [connect your game](WILDLIFE.md#simulate-a-tile). The simulation can run without a renderer. Tests cover sight lines, movement and player alarms, hiding and return, different prey choices, carried animals, reproduction, food recovery, immigration, departures and the distance tiers. The capture tests include a missed strike after a target disappears and a second animal reuses its ID.
+[Try the 24 studies](WILDLIFE.md#try-the-encounters) or [connect your game](WILDLIFE.md#simulate-a-tile). The simulation can run without a renderer. Tests cover sight lines, movement and player alarms, hiding and return, prey choice, carried animals, reproduction, food recovery, immigration, departures and distance tiers. The capture tests include a missed strike after a target disappears and a second animal reuses its ID.
 
-`npm run wildlife` checks all twelve encounters on each renderer, including changes to cover, weather, light and the observer. It also opens the self-contained file with networking disabled and exercises four habitats. `npm run build` must run first.
+`npm run wildlife` checks all 24 encounters on each renderer, including changes to cover, weather, light and the observer. It also opens the self-contained file with networking disabled and exercises nine habitats. Run `npm run build` first.
 
 ### Mixed population
 
 `npm run measure:wildlife` starts 256 animals and 64 habitat patches in a 36 × 38 metre tile. A moving camera looks across a meadow and river. The view uses a 23 m cut-off and switches to distant geometry beyond 12 body spans. The simulation changes update rate at 5 and 16 metres. After 25 warm-up frames, the test advances 120 frames at 1/60 s per step and draws to a 1920 × 1080 linear render target with 4× MSAA.
 
-Both renderers reported the same median counts. There were 254 residents, 97 visible animals, 91 distant animals, 20 new pose samples, 59 animal draws and 316,796 triangles. At the 95th percentile, 112 animals were visible and the layer made 67 draws. The renderer’s own triangle and draw counters matched the layer on every frame. This view never entered the optional close level.
+Add `-- --herd` to replace 24 slots with two copies of each mammal that supports a sculpt. Add `-- --sculpts` instead to repeat the herd setup with all twelve replacement meshes and their textures. The camera, initial actors and seed are identical between the two herd runs. Both enable close coats inside 2.9 spans. Body bounds can change which level the camera selects.
 
-| Renderer | Simulation | Poses and grouping | Total CPU | CPU p95 | CPU maximum |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| WebGL 2 | 0.475 | 2.450 | 4.135 | 6.815 | 9.295 |
-| WebGPU | 0.550 | 2.520 | 5.375 | 7.990 | 42.840 |
+Both renderers reported the same median counts for each tile. The renderer’s own triangle and draw counters matched the layer on every frame. Samples count fresh pose evaluations.
 
-Times are milliseconds. Simulation, poses and total CPU are separate medians. Total CPU includes submitting the animal pass through `renderer.render`. The maximum includes a WebGPU outlier well above a 60 fps frame budget. The pass excludes terrain, sky, game logic, shadow maps, display conversion, post-processing and presentation. GPU timestamps on this WebGPU adapter were heavily quantised. Use the same test on your target machine and check the complete game before choosing a population limit.
+| Tile | Residents | Visible | Far | Close | Samples | Draws | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Meadow | 254 | 97 | 91 | 0 | 20 | 60 | 349,703 |
+| Herd | 254 | 108 | 91 | 2 | 36 | 74 | 866,912 |
+| Herd with sculpts | 254 | 108 | 90 | 2 | 37 | 74 | 838,190 |
+
+| Tile | Renderer | Simulation | Poses and grouping | Total CPU | CPU p95 | CPU maximum |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Meadow | WebGL 2 | 1.090 | 3.205 | 5.515 | 8.670 | 9.750 |
+| Meadow | WebGPU | 0.905 | 3.665 | 7.110 | 10.635 | 51.205 |
+| Herd | WebGL 2 | 0.870 | 3.975 | 6.390 | 9.375 | 48.370 |
+| Herd | WebGPU | 0.860 | 4.545 | 7.955 | 10.805 | 52.260 |
+| Herd with sculpts | WebGL 2 | 0.820 | 3.245 | 5.070 | 7.935 | 90.330 |
+| Herd with sculpts | WebGPU | 0.795 | 4.460 | 7.560 | 11.670 | 90.950 |
+
+Times are milliseconds. Simulation, poses and total CPU are separate medians. Total CPU includes submitting the animal pass through `renderer.render`. The maximum includes occasional frames above a 60 fps budget. The pass excludes asset loading, terrain, sky, host game logic, shadow maps, display conversion, post-processing and presentation. WebGPU timestamps were heavily quantised. Use the same test on your target machine and check the complete game before choosing a population limit.
 
 ## Core scene
+
+The tables below are the 0.4 reference measurements for the original eight insects. The 0.5 population runs above include the new models.
 
 `npm run measure` uses 1280 × 720, DPR 1, seed 1982, summer, sunlight, 1 m/s wind and 14:00, except for the caddisfly at 19:00. After 12 warm-up pairs the script records 45 pairs at successive 1/60 s simulation steps. The control reuses the first pass’s poses for camera tracking and submits zero insects. Each pair has identical world and projection matrices, time, wind, season, weather and hour.
 

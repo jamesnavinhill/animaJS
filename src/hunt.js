@@ -1,8 +1,8 @@
-import { Vector2, Vector3, Matrix4 } from 'three'
+import { Vector2, Vector3 } from 'three'
 import { makeFrame, orient, offset, smooth, clamp, TAU } from './frame.js'
 import { animalSpecies } from './animals.js'
 import { makeBird } from './birds.js'
-import { makeMammal } from './mammals.js'
+import { makeMammal, suspendSmall } from './mammals.js'
 import { animalActivity } from './ecology.js'
 
 // One encounter, in local metres. The caller owns population and time.
@@ -33,9 +33,6 @@ export function makeVoleHunt({predator,vole,ground,site,preyPath,available=yes}=
   const wingControl={glide:0,lift:0,nod:0,stroke:0,power:1}
   const freq=animalSpecies[predator.key].beat*TAU
   const heading=new Vector3(), oldForward=new Vector3(), shift=new Vector3(), contactOffset=new Vector3()
-  const turnFoot=new Matrix4()
-  const parts=['foreLeft','foreRight','hindLeft','hindRight','head','tail']
-  const pivots=parts.map(name=>vole.parts.find(p=>p.part===name).pivot)
   const groundAt=makeFrame(),axes=makeFrame()
   const run=makeMammal({model:vole,ground,path:trail})
   const fly=makeBird({model:predator,ground,activity:'flight',wingControl})
@@ -167,11 +164,7 @@ export function makeVoleHunt({predator,vole,ground,site,preyPath,available=yes}=
       orient(mouse,mouse.up,mouse.forward,-0.13*relax,(-0.253*relax+swing))
       mouse.position.copy(grip).addScaledVector(mouse.up,-preyBack)
         .addScaledVector(contactOffset,1-smooth(6,6.17,t))
-      for(let j=0;j<parts.length;j++){
-        const m=mouse.transforms[parts[j]]
-        const angle=(j<2?0.22:j<4?-0.32:j===4?-0.18:0.63)*relax+0.44*swing
-        m.multiply(turnFoot.makeRotationZ(angle)).setPosition(pivots[j])
-      }
+      suspendSmall(mouse,vole,relax,swing)
       mouse.seconds=t
       mouse.state='carried'
       mouse.action='Carried'

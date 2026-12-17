@@ -28,3 +28,13 @@ export function loadAnimalPack(
   pack: AnimalPackKey,
   manager?: LoadingManager,
 ): Promise<AnimalLibrary>
+
+export const sculptKeys: readonly ['domestic-cat','kitten','persian-cat','norwegian-forest-cat','siamese-cat','horse','foal','cow','roe-fawn','brown-hare','european-bison','brown-bear']
+export type SculptKey = typeof sculptKeys[number]
+
+/** Fetch one optional sculpt, including its matching low-resolution mesh. */
+export function loadAnimalSculpt(
+  base: string | URL,
+  key: SculptKey,
+  manager?: LoadingManager,
+): Promise<AnimalLibrary>

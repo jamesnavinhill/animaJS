@@ -18,6 +18,13 @@ const swatches={
   'tree-sparrow':'8c5734 d7c7a8 e5d4bc 803e21 8b4828 604533 2b241d ad7760 261914',
   'barn-swallow':'1c3455 b0522f ead8bd 1e3657 1c293f 15223d 2b201c 302225 1f1515',
   pheasant:'925225 9c4a26 673625 225448 94623e 997249 b6986c 786755 ca8e25',
+  'pheasant-hen':'8b704e bda27d d1c39f 876c49 66543b 725c3f 766855 89735a 38261b',
+  'grey-partridge':'705b40 a3a09a cbbd9b 8b482d 726b56 84482f 635547 776554 6a2c20',
+  'common-quail':'927350 c69c69 d5c2a0 875f3d 866744 6c573f 6c5a48 80715b 35251b',
+  capercaillie:'423833 245044 4e4941 2e3634 7d5238 3d3130 d3b777 4c4438 8b3c23',
+  'black-grouse':'20242a 1f2930 242831 1f252c 28323a 11151b 34343c 403b3b bf3925',
+  'hazel-grouse':'766047 9c7750 cab48d 684c39 705840 76614a 60544b 8c7053 b53c26',
+  'rock-ptarmigan':'706759 c0b8a6 e2dfd7 79694f eeeae0 575049 514a42 5b4f44 9f2d22',
   'great-spotted-woodpecker':'1b1b1f e8dfbd d73b1c 181b20 191921 171b21 454045 68707a 4c3125',
   'green-woodpecker':'6d8a34 bbb66e d1cc8b ce3026 72853a 544f2d 45423a 647265 d8ceb8',
   jay:'aa7d67 cca188 d5a78c c19b83 342f30 242024 252326 a37866 8eabbc',
@@ -65,6 +72,7 @@ const signs = {
   goldfinch:0xf1c22a, jay:0x4985c6, 'black-redstart':0xe4ddcd, starling:0x987a4a,
   'collared-dove':0x615142, 'white-wagtail':0xf6f5ea, mallard:0x3c489c,
   'tufted-duck':0xf5f2e5, 'barn-swallow':0xf7f4e3, 'house-martin':0xf3f2ed,
+  'black-grouse':0xf2eee3, capercaillie:0xe5ddd1, 'rock-ptarmigan':0x2d2926,
 }
 const milk=0xf5f0dc, soot=0x171820, red=0xc1231e
 const palette=new Map()
@@ -74,11 +82,16 @@ const color=h=>{
 }
 const smooth=(a,b,x)=>MathUtils.smoothstep(x,a,b)
 export function plumage(entry) {
-  const {key:k,profile:t}=entry
+  const {key:k}=entry
+  const gamebirdProfiles={
+    'pheasant-hen':'pheasant','grey-partridge':'partridge','common-quail':'quail',
+    capercaillie:'capercaillie','black-grouse':'grouse','hazel-grouse':'hazel','rock-ptarmigan':'ptarmigan',
+  }
+  const t=gamebirdProfiles[k]??entry.profile
   const [back,chest,belly,crown,wing,tail,bill,legs,iris]=swatches[k].split(' ').map(s=>parseInt(s,16))
   const owl=t==='owl', hunter=entry.pack==='raptors'
-  const striped=['wren','woodpecker','hawk','cuckoo','pheasant'].includes(t)
-  const streaked=['wren','lark','owl','soar','kite','falcon','finch'].includes(t)
+  const striped=['wren','woodpecker','hawk','cuckoo','pheasant','partridge','quail','hazel','ptarmigan'].includes(t)
+  const streaked=['wren','lark','owl','soar','kite','falcon','finch','quail','ptarmigan'].includes(t)
   const tit=k==='great-tit'||k==='blue-tit'
   const cheek=k==='house-sparrow'||k==='tree-sparrow'
   const tint=new Color()
@@ -120,6 +133,34 @@ export function plumage(entry) {
     else if (k==='house-martin' && y< -0.19 && x>0.12) h=milk
     else if (k==='swift' && x>0.4 && y< -0.36) h=0xa39387
     else if (k==='pheasant' && (x-0.33)**2+(y-0.08)**2<0.19) h=red
+    else if (k==='pheasant-hen') {
+      if (y>0.48) h=0x9a784f
+      if (y<0.2 && y>-0.31 && x>0.04) h=0xd3c39e
+      if (Math.abs(y-(0.105-0.115*x))<0.058 && x>0.12) h=0x48372b
+    } else if (k==='grey-partridge') {
+      if (x>0.28 && y<0.42 && y>-0.31) h=0xc35b2d
+      if (x>0.18 && y>0.43) h=0x735336
+      if (Math.abs(y+0.12-0.17*x)<0.047 && x<0.46) h=milk
+    } else if (k==='common-quail') {
+      const crownLine=0.36+0.12*Math.cos(8*x)
+      if (y>crownLine) h=0xcbb38b
+      if (Math.abs(y-(0.4+0.09*Math.sin(13*x)))<0.06) h=0x574332
+      if (x>0.16 && y<0.01 && y>-0.39) h=0x372a25
+      if (x>0.28 && y< -0.02 && y> -0.33) h=0xd5c8ac
+    } else if (k==='capercaillie') {
+      h=y>0.58?0x343b3b:0x34433f
+      if (y< -0.04 && x<0.32) h=0x1e4a42
+    } else if (k==='black-grouse') {
+      h=y>0.66?0x22282e:0x1a2027
+      if (y< -0.3 && x>0.42) h=0x262d31
+    } else if (k==='hazel-grouse') {
+      if (y>0.46) h=0x8c6546
+      if (x>0.16 && y<0.03 && y>-0.36) h=0x292321
+      if (x>0.22 && y<0.03 && y>-0.34 && Math.abs(y+0.17)<0.044) h=milk
+    } else if (k==='rock-ptarmigan') {
+      h=y>0.58?0x706453:0xe0ded4
+      if (Math.abs(y-(0.12+0.08*Math.sin(9*x)))<0.061 && x>0.02) h=0x554b3c
+    }
     else if (t==='woodpecker') {
       if (k==='green-woodpecker') h=y>0.44?red:y< -0.17?0xd4c59d:soot
       else if (y<0.49 && x>-0.55 || x>0.48) h=milk
@@ -168,6 +209,58 @@ export function plumage(entry) {
     if (k==='black-redstart'&&x<-0.59) return color(tail)
     if (k==='wood-pigeon'&&x>0.56&&y>0.35&&y<0.72) return color(milk)
     if (k==='collared-dove'&&Math.abs(x-0.63)<0.073&&y>0.37) return color(soot)
+    if (k==='pheasant-hen') {
+      const scale=0.51+0.49*Math.sin(46*x+17*z+4*Math.sin(12*y))
+      const barred=y>0.02&&Math.sin(31*x+7*z)>0.42
+      tint.multiplyScalar(barred?0.57:0.87+0.22*scale)
+      if(y< -0.45) tint.lerp(color(0xd7c8a4),0.38)
+      return tint
+    }
+    if (k==='grey-partridge') {
+      const horse=((x-0.12)/0.42)**2+((y+0.37)/0.24)**2
+      if (horse<1 && horse>0.31 && y< -0.17) return color(0x302a27)
+      if (Math.abs(z)>0.58&&x>-0.76&&x<0.72) {
+        const bars=Math.sin(30*x+7*y+5*z)
+        if(bars>0.16) return color(bars>0.64?0xb15b3b:0x70553e)
+      }
+      if(y>0.28&&Math.sin(28*x+13*z)>0.39) tint.multiplyScalar(0.7)
+      return tint
+    }
+    if (k==='common-quail') {
+      if(y>0.11) {
+        const streak=Math.sin(39*x+5*Math.sin(9*z))*Math.cos(22*z+8*y)
+        if(streak>0.16) tint.lerp(color(0x49382d),0.67)
+        else if(streak< -0.69) tint.lerp(color(0xd1bb93),0.58)
+      }
+      if(y< -0.44&&Math.abs(z)<0.42) return color(0x6d5541)
+      return tint
+    }
+    if (k==='capercaillie') {
+      if(y<0.11&&x> -0.45&&x<0.63) return color(0x214c43)
+      if(y>0.3&&Math.sin(27*x+13*z)*Math.cos(19*y)>0.71) tint.lerp(color(0xb7a58d),0.72)
+      return tint
+    }
+    if (k==='black-grouse') {
+      tint.lerp(color(0x31424d),0.21+0.09*Math.cos(13*x+5*z))
+      if(y< -0.5&&Math.abs(z)<0.53&&Math.sin(21*x+9*z)>0.38) tint.lerp(color(0x3e454c),0.32)
+      return tint
+    }
+    if (k==='hazel-grouse') {
+      const fleck=Math.sin(42*x+11*z+5*y)*Math.cos(25*z-9*x)
+      if(fleck>0.38) tint.lerp(color(0x4b382d),0.61)
+      else if(fleck< -0.74) tint.lerp(color(0xe5d6b7),0.7)
+      if(y< -0.52) tint.lerp(color(0xe6dcc4),0.55)
+      return tint
+    }
+    if (k==='rock-ptarmigan') {
+      if(y>0.11) {
+        const mottling=Math.sin(39*x+13*z)*Math.cos(28*y-7*z)
+        if(mottling>0.16) tint.lerp(color(0x554c40),0.74)
+        else if(mottling< -0.66) tint.lerp(color(0xdad7ca),0.62)
+      }
+      if(y< -0.39) return color(0xe3e0d7)
+      return tint
+    }
     if(k==='starling' && Math.sin(24*x+3*y)*Math.sin(27*y+9*z)>0.87) return color(0xdec99a)
     if (k==='song-thrush' && y<0.33 && x>-0.32 && Math.cos(24*x+4*z)*Math.sin(21*y+7*x)>0.56) return color(0x50321d)
     if ((k==='cuckoo'||k==='sparrowhawk'||k==='peregrine') && x<0.62 && y<0.16 &&
@@ -178,7 +271,28 @@ export function plumage(entry) {
   function panel(u,v,open=false) {
     const sign=signs[k]
     let h=wing
-    if (k==='white-stork') h=v>0.53||u>0.65?soot:milk
+    if (k==='pheasant-hen') {
+      h=(Math.sin(28*u+9*v)+0.4*Math.sin(41*v-3*u)>0.35)?0x45372d:0x9b805b
+      if(u>0.59&&Math.sin(34*u+5*v)>0.1) h=0xe0d0aa
+    } else if(k==='grey-partridge') {
+      h=v>0.63?0x87503a:0x766c57
+      if(Math.sin(31*u+17*v)>0.59) h=0xc5ac83
+    } else if(k==='common-quail') {
+      h=(Math.sin(29*u+11*v)*Math.cos(23*v-3*u)>0.12)?0x594532:0xb39465
+      if(u>0.66&&v>0.72) h=0x786044
+    } else if(k==='capercaillie') {
+      h=u<0.19&&v>0.31&&v<0.83?0xd9d4c7:0x735139
+      if(u>0.65&&Math.sin(23*u+9*v)>0.78) h=0x403833
+    } else if(k==='black-grouse') {
+      h=(Math.abs(v-0.43)<0.074||Math.abs(v-0.57)<0.044)?0xe8e5db:0x252c32
+      if(open&&u>0.79) h=0xe8e5db
+    } else if(k==='hazel-grouse') {
+      h=(Math.sin(28*u+13*v)>0.18)?0x4c3a2f:0x987653
+      if(Math.abs(v-0.69)<0.066&&u>0.38) h=0xd3c5a6
+    } else if(k==='rock-ptarmigan') {
+      h=u>0.82||u<0.14&&v>0.72?0x393631:0xe7e4dc
+      if(u>0.55&&Math.sin(31*u+9*v)>0.61) h=0x8c806a
+    } else if (k==='white-stork') h=v>0.53||u>0.65?soot:milk
     else if(k==='magpie') h=(open?u>0.45&&u<0.84&&v<0.86:u<0.45&&v<0.61)?milk:wing
     else if(k==='mallard' && v>0.43&&v<0.88&&u>0.32&&u<0.68) h=u<0.39||u>0.626?milk:sign
     else if(k==='goldfinch'&&u>0.34&&u<0.63) h=sign

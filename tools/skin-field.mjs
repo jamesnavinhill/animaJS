@@ -1,11 +1,33 @@
 import * as T from 'three'
+import {ease} from './sculpt.mjs'
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js'
 
 await MeshoptSimplifier.ready
 
+// Match the normal of the sliding muscle to its socket as it emerges
+// from the rib cage. The angle to the body falls off below the elbow.
+// This is baked into the ordinary normal attribute, never a shader pass.
+export function blendSocketNormals(g,leg,at,width=19){
+  const {position:p,normal:n}=g.attributes
+  const unit=new T.Vector3(),base=new T.Vector3()
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    if(y<-.476*leg)continue
+    const weight=ease(-leg*.476,-leg*.14,y)*ease(width,-1,at(x,y,z))
+    if(weight<=.003)continue
+    const r=width*(2.51/19)
+    base.set(at(x+r,y,z)-at(x-r,y,z),at(x,y+r,z)-at(x,y-r,z),at(x,y,z+r)-at(x,y,z-r)).normalize()
+    unit.fromBufferAttribute(n,i)
+    if(base.dot(unit)>.005){
+      unit.lerp(base,weight*.955).normalize()
+      n.setXYZ(i,unit.x,unit.y,unit.z)
+    }
+  }
+}
+
 // Generate a continuous coat around bones in the rest pose. Coordinates in
 // this authoring step are millimetres. Nothing is meshed during playback.
-export function makeField() {
+export function makeField(bindingScale=1) {
   const pieces=[]
   function ball(bone,[x,y,z],[rx,ry,rz],soft=9,tilt=0) {
     const cs=Math.cos(tilt),sn=Math.sin(tilt),r=Math.min(rx,ry,rz)
@@ -26,7 +48,7 @@ export function makeField() {
         return Math.sqrt(u*u+v*v+w*w)-ra-(rb-ra)*t
       }})
   }
-  function mesh(step,target) {
+  function mesh(step,target,paint=null) {
     const first=[],n=[]
     for(let i=0;i<3;i++){
       first[i]=Math.min(...pieces.map(p=>p.lo[i]))-31.71
@@ -90,7 +112,24 @@ export function makeField() {
       }
       for(let i=0;i<xyz.length;i++) xyz[i]+=gain*relax[i]/count[Math.floor(i/3)]
     }
-    const [faces]=MeshoptSimplifier.simplify(new Uint32Array(idx),xyz,3,target*3,0.15)
+    const source=new Uint32Array(idx)
+    // On patterned coats the outline alone cannot protect a spot, stripe
+    // or eye mask. Include the broad colour fields in the simplifier's
+    // error metric. Fine grain is painted after decimation.
+    let colors
+    if(paint) {
+      const base=new T.BufferGeometry()
+      base.setAttribute('position',new T.BufferAttribute(xyz,3))
+      base.setIndex(new T.BufferAttribute(source,1))
+      base.computeVertexNormals()
+      paint(base)
+      colors=base.attributes.color.array
+      base.dispose()
+    }
+    const bound=Math.min(source.length,target*3)
+    const [faces]=colors?
+      MeshoptSimplifier.simplifyWithAttributes(source,xyz,3,colors,3,[.045,.061,.041],null,bound,.15):
+      MeshoptSimplifier.simplify(source,xyz,3,bound,.15)
     const remap=new Map(),vertices=[],indices=[]
     for(const v of faces) {
       if(!remap.has(v)){
@@ -107,7 +146,7 @@ export function makeField() {
     for(let i=0;i<vertices.length;i+=3) {
       const x=vertices[i],y=vertices[i+1],z=vertices[i+2],hits=new Map()
       for(const p of pieces) {
-        const d=p.at(x,y,z),range=y< -93?12:23
+        const d=p.at(x,y,z),range=(y< -93*bindingScale?12:23)*bindingScale
         if(d>range) continue
         const w=Math.exp(-d/(range*0.247))
         hits.set(p.bone,Math.max(hits.get(p.bone)??0,w))
@@ -127,7 +166,79 @@ export function makeField() {
     g.setAttribute('_blend',new T.Uint8BufferAttribute(weights,4,true))
     return g
   }
-  return {ball,link,mesh}
+  // A bounded analytic surface can join the same continuous skin as
+  // the muscle volumes. It also participates in the bind-weight query.
+  function volume(bone,lo,hi,soft,at){pieces.push({bone,lo,hi,soft,at})}
+  // Evaluate the analytic skin at a few authoring-time samples, without
+  // allocating a second voxel grid for nearby overlapping surfaces.
+  function distance(x,y,z) {
+    let v=1000
+    for(const piece of pieces){
+      const {lo,hi,soft}=piece
+      if(x<lo[0]-31||y<lo[1]-31||z<lo[2]-31||x>hi[0]+31||y>hi[1]+31||z>hi[2]+31)continue
+      const d=piece.at(x,y,z)
+      const k=Math.max(0,soft-Math.abs(v-d))
+      v=Math.min(v,d)-k*k/(4*soft)
+    }
+    return v
+  }
+  return {ball,link,volume,mesh,distance}
+}
+
+// Smooth only the moving transition into the torso. Filtering a
+// probability vector per bone before selecting the four contributors
+// keeps the inner thigh continuous where the two legs nearly meet.
+export function relaxWeights(g,size,falloff,iterations=3) {
+  const {position:p,_bones:id,_blend:b}=g.attributes
+  const count=p.count,blend=new Float32Array(count),degree=new Uint32Array(count)
+  let a=new Float32Array(count*size),next=new Float32Array(count*size)
+  for(let i=0;i<count;i++){
+    blend[i]=falloff(p.getX(i),p.getY(i),p.getZ(i))
+    for(let j=0;j<4;j++)a[i*size+id.array[4*i+j]]+=b.array[4*i+j]
+  }
+  const index=g.index.array
+  for(const i of index)degree[i]+=2
+  for(let pass=0;pass<iterations;pass++){
+    next.fill(0)
+    for(let t=0;t<index.length;t+=3){
+      const i=index[t]*size,j=index[t+1]*size,k=index[t+2]*size
+      for(let m=0;m<size;m++){
+        const x=a[i+m],y=a[j+m],z=a[k+m]
+        next[i+m]+=y+z
+        next[j+m]+=x+z
+        next[k+m]+=x+y
+      }
+    }
+    for(let i=0;i<count;i++){
+      const u=blend[i],w=degree[i]?u/degree[i]:0
+      for(let j=i*size;j<i*size+size;j++)next[j]=a[j]*(1-u)+next[j]*w
+    }
+    const tmp=a;a=next;next=tmp
+  }
+  const top=new Uint16Array(4)
+  for(let i=0;i<count;i++)if(blend[i]>0) {
+    const start=i*size
+    let used=0
+    for(let j=0;j<size;j++){
+      const w=a[start+j]
+      if(w<.31)continue
+      let k=used
+      while(k&&w>a[start+top[k-1]])k--
+      if(k>=4)continue
+      for(let h=Math.min(3,used);h>k;h--)top[h]=top[h-1]
+      top[k]=j
+      used=Math.min(4,used+1)
+    }
+    let sum=0,total=0
+    for(let j=0;j<used;j++)sum+=a[start+top[j]]
+    for(let j=0;j<4;j++){
+      const weight=j<used?Math.round(a[start+top[j]]*255/sum):0
+      id.array[i*4+j]=j<used?top[j]:0
+      b.array[i*4+j]=weight
+      total+=weight
+    }
+    b.array[i*4]+=255-total
+  }
 }
 
 // Pack all the little surfaces (lids, whiskers, nose, ears and tail) into

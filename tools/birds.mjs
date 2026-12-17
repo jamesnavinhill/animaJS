@@ -2,6 +2,7 @@ import * as T from 'three'
 import { animalSpecies } from '../src/animals.js'
 import { swanBody, swanFold, swanHead } from './swan.mjs'
 import { plumage } from './bird-colours.mjs'
+import {uplandForms,gameHead,gameNeck,breast,wingMark} from './gamebirds.mjs'
 
 // Body, tail and bill proportions are relative to total length. The two
 // wing bones use the actual half span, independently of the body plan.
@@ -17,7 +18,6 @@ const forms={
   swallow:     [.195,.094,.1,.087,.055,.486,.091,.268],
   martin:      [.259,.143,.124,.12,.051,.365,.105,.332],
   swift:       [.268,.123,.114,.105,.046,.342,.074,.267],
-  pheasant:    [.211,.091,.097,.065,.044,.535,.168,.206],
   woodpecker:  [.246,.148,.118,.12,.141,.307,.136,.343],
   jay:         [.258,.151,.142,.114,.112,.35,.152,.324],
   nuthatch:    [.263,.157,.14,.133,.148,.25,.123,.357],
@@ -45,7 +45,12 @@ const forms={
   grebe:       [.263,.133,.108,.085,.134,.175,.097,.237],
 }
 const necks={stork:0.382,crane:0.454,heron:0.37,swan:0.473,goose:0.284,cormorant:0.262,grebe:0.262,duck:0.143,
-  pigeon:0.129,dove:0.135,pheasant:0.167,rail:0.136,owl:0.068}
+  pigeon:0.129,dove:0.135,pheasant:0.167,rail:0.136,owl:0.068,
+  partridge:0.106,quail:0.086,capercaillie:0.172,grouse:0.118,hazel:0.125,ptarmigan:0.09}
+const gamebirdProfiles={
+  'pheasant-hen':'pheasant','grey-partridge':'partridge','common-quail':'quail',
+  capercaillie:'capercaillie','black-grouse':'grouse','hazel-grouse':'hazel','rock-ptarmigan':'ptarmigan',
+}
 const mix=T.MathUtils.lerp, sat=t=>T.MathUtils.clamp(t,0,1), pi=Math.PI
 const V=(x,y,z)=>new T.Vector3(x,y,z), white=0xefe9d9, black=0x19191b
 const caches=new Map()
@@ -151,6 +156,7 @@ function trunk(q) {
     const xx=owl?x*0.89:low?x*0.918:x
     const yy=owl?y*1.19:low?y-0.42*front**2:y
     tone.copy(p.body(x,y,z))
+    if(q.game)breast(q,x,y,z,tone)
     if (k==='robin') {
       const bib=T.MathUtils.smoothstep(x+y*0.221-0.07*Math.abs(z),0.464,0.554)
       tone.copy(paint(0xe4ddca)).lerp(paint(0x75634d),sat((y-0.2*x+0.69)*1.45))
@@ -247,8 +253,9 @@ function face(q) {
     normal.setXYZ(i,...vector)
   }
   if(owl) facialDisc(q)
-  const height=h*(owl?0.186:flat?0.229:finch?0.328:hooked?0.279:short?0.152:0.169)
-  const width=h*(flat?0.45:short?0.31:finch?0.293:0.187)
+  const broadGamebill=t==='capercaillie'||t==='quail'
+  const height=h*(owl?0.186:flat?0.229:finch?0.328:hooked?0.279:short?0.152:broadGamebill?0.245:0.169)
+  const width=h*(flat?0.45:short?0.31:finch?0.293:broadGamebill?0.31:0.187)
   const start=x*0.796, tip=x+(owl?0.63:1)*bill, y=-(owl?0.081:0.069)*h
   const hook=hooked?0.34*h:flat?0.085*h:0.058*h
   const path=[
@@ -287,6 +294,18 @@ function face(q) {
         [x+bill*0.46,y-height*0.18-hook*0.18,s*width*(flat?0.955:0.721),0.016*h],
         [x+bill*0.89,y-hook*0.82,s*width*(flat?0.83:0.283),0.006*h]],0x312624,4)
     } else if(!owl) dot(0.38,1.14,0x171516)
+    if(['capercaillie','grouse','ptarmigan'].includes(t)) {
+      const comb=t==='capercaillie'?0xc23c28:t==='grouse'?0xc83a30:0xb83a2b
+      oval(head,[x*0.39,h*0.43,z*s*0.85],[h*0.22,h*0.081,h*0.073],comb,0.18)
+    }
+    if(t==='hazel'&&!far) {
+      for(let i=0;i<3;i++) {
+        const f=i-1
+        loft(head,[[-0.43*h,h*(0.66+0.022*f),s*h*(0.19+0.055*f),h*0.054],
+          [-0.73*h,h*(0.92+0.026*f),s*h*(0.22+0.058*f),h*0.031],
+          [-0.94*h,h*1.03,s*h*(0.24+0.06*f),h*0.004]],p.crown,5)
+      }
+    }
     if (k==='eagle-owl'||t==='grebe'||t==='lark') {
       const a=t==='lark'?0.77:1
       loft(head,[[0,h*0.65,z*s*0.5,h*0.26],[-h*0.43,h*a,z*s*0.68,h*0.172],
@@ -313,7 +332,7 @@ function foldedWing(q,mantle,s,sickle) {
     const x=ax*(0.593-(tip+0.593)*u)+ax*(0.58-v)*0.231*Math.sin(pi*u)
     const radius=Math.max(0,Math.sin(pi*u**0.739))**0.63*(1-0.18*u)
     const theta=(v-0.67)*2.01
-    const y=ay*(0.503-1.021*u+(0.5-v)*1.309*radius-0.7*depth*Math.sin(theta))
+    const y=ay*((q.game?.492:.503)-(q.game?.726:1.021)*u+(0.5-v)*(q.game?1.227:1.309)*radius-0.7*depth*Math.sin(theta))
     const z=az*(0.064+1.018*Math.max(0,1-(u-0.235)**2*1.52)**1.213)
     return [x,y,s*(z*(1-0.715*(v-0.622)**2)+depth*az*Math.cos(theta))]
   }
@@ -344,12 +363,42 @@ function foldedWing(q,mantle,s,sickle) {
           (swan?0.71:1)*Math.min(1,23*Math.max(0,v))
         const color=p.panel(u,v)
         tint.copy(color).lerp(light,spine?(swan?0.049:0.075):b===1?0.072:0.004)
+        if(q.game)wingMark(q,u,v,a,b,layer,seed,tint)
         const lightness=(swan?0.728:0.754)+0.048*layer+0.139*arch+
           (swan?0.055:0.086)*Math.sin(seed)-0.151*a**5-0.125*cross**6
         put(...fold(u,sat(v),featherThickness),tint,lightness)
       },s<0)
     }
   }
+}
+
+// Yard birds use the same continuous flight surface and the same wrist
+// station as their wild relatives. Folded coverts are species-specific.
+export function poultryHead(head,k,form,c,far){
+  const q={head,h:form.headRadius,headCentre:new T.Vector3(),k,
+    bill:form.bill*form.L,palette:c,far,...geometry(far)}
+  gameHead(q)
+  return q.beak
+}
+
+export function poultryWings(joints,k,form,c,far) {
+  const panelColor=new T.Color(),light=paint(c.light),dark=paint(c.dark)
+  const joint=(name,pivot)=>{
+    const part=joints.get(name)
+    if(pivot)part.position.fromArray(pivot)
+    return part
+  }
+  function panel(u,v) {
+    panelColor.copy(paint(c.wing))
+    if(k==='turkey')panelColor.lerp(paint(c.bronze),.49-.457*Math.cos(88*u+.711*v))
+    if(k==='hen')panelColor.lerp(dark,.186+.164*Math.sin(32*u+7*v))
+    if(k==='rooster')panelColor.lerp(paint(c.tail),sat((u-.38)*2.18)).lerp(light,.31*sat(1-v*4))
+    if(k==='guinea-fowl')panelColor.lerp(light,.51*sat(5*Math.sin(37*u)*Math.cos(31*v)-3.4))
+    return panelColor
+  }
+  wingPair({joint,k,far,ax:form.ax,ay:form.ay,az:form.az,span:form.S,
+    t:k==='domestic-goose'?'goose':k==='domestic-duck'?'duck':'poultry',
+    chord:form.wing*form.L,palette:{panel,belly:c.body},airOnly:true,...geometry(far)})
 }
 
 function wingPair(q) {
@@ -365,6 +414,7 @@ function wingPair(q) {
   const tint=new T.Color(),light=paint(t==='swan'?0xf0f0f3:p.hunter?0xcbb397:0xe1dfd3)
   function plume(u,v,under=false) {
     tint.copy(p.panel(u,v,true))
+    if(k==='pheasant'&&u>.58)tint.lerp(light,.396*sat((Math.cos(51*v+11*u)-.437)*2))
     if (under) {
       if(k==='buzzard'&&u<0.715) tint.lerp(paint(0xd8c6a9),v>0.56?0.18:0.69)
       else if(k==='red-kite'&&u<0.452) tint.lerp(paint(0xae6540),0.55)
@@ -376,7 +426,7 @@ function wingPair(q) {
   }
   for(const s of [-1,1]) {
     const sign=s>0?'R':'L'
-    foldedWing(q,mantle,s,sickle)
+    if(!q.airOnly)foldedWing(q,mantle,s,sickle)
     // The chord contracts towards the hand. A rounded shoulder and thin
     // trailing edge give the airfoil a different silhouette from below.
     function surface(u,v,depth=0) {
@@ -390,11 +440,11 @@ function wingPair(q) {
       return [x+chord*(0.296-sweep)-v*length,y+arch*length+depth*chord+ridge*(1-0.81*v),z]
     }
     for (const outer of [false,true]) {
-      const from=outer?split:0, edge=outer?(glider?0.798:1):split+0.026
+      const from=outer?split:0, edge=outer?(glider?0.798:1):split+(q.game||q.airOnly?.087:.026)
       const origin=wrist(s,from)
       const node=joint((outer?'hand':'arm')+sign,origin)
       const add=(put,v,c,gain)=>put(v[0]-origin[0],v[1]-origin[1],v[2]-origin[2],c,gain)
-      const start=outer?from-0.049:0
+      const start=outer?from-(q.game||q.airOnly?.101:.049):0
       const thickness=u=>(0.018+0.029*(1-u)+0.028*Math.exp(-26*(u-0.091)**2))
       const half=(u,v)=>thickness(u)*Math.sqrt(Math.max(0,4*v*(1-v)))*Math.max(0,1-v)**0.81
       sheet(node,far?8:27,far?4:20,(a,w,put)=>{
@@ -456,24 +506,35 @@ function wingPair(q) {
 function fan(q) {
   const {ax,ay,az,tailLength,far,palette:p,k,t,joint,sheet}=q
   const swimmer=q.webbed||t==='rail'
-  const group=joint('tail',[-0.935*ax,t==='swan'?0.138*ay:swimmer?-0.046*ay:-0.323*ay,0])
+  const group=joint('tail',[-.935*ax,t==='swan'?.138*ay:swimmer?-.046*ay:q.game?.064*ay:-.323*ay,0])
   const fork=t==='swallow'?0.55:t==='tern'?0.38:t==='kite'?0.238:t==='swift'||t==='martin'?0.17:0
   const slender=t==='pheasant'||t==='magpie'
-  const n=far?5:11
+  const lyre=k==='black-grouse'
+  const fanWidth=lyre?5.2:t==='capercaillie'?4.7:3.3
+  const n=far?5:lyre||t==='capercaillie'?13:11
   for(let i=0;i<n;i++) {
     const f=i/(n-1)*2-1, a=Math.abs(f)
-    const length=tailLength*(fork?1-fork*(1-a**2):1-(slender?0.48:t==='swan'?0.45:0.127)*a*a)
-    sheet(group,far?3:11,far?1:3,(u,v,put)=>{
-      const x=-length*u
-      const spread=az*(t==='swan'?0.509-0.109*u:0.294+u*(slender?0.172:fork?0.849:0.475))
-      const z=spread*(f+(v-0.5)*(t==='swan'?4.4:3.3)/n*(1-0.45*u**10))
-      const y=ay*(0.102*(1-a*a)-0.043*u*u+0.029*Math.sin(pi*v)+0.019*f+(t==='swan'?0.051:-0.11)*u)
+    const length=tailLength*(t==='capercaillie'?1.024-.578*a*a:fork?1-fork*(1-a**2):lyre?.574+.426*a:
+      1-(slender?0.48:t==='swan'?0.45:0.127)*a*a)
+    sheet(group,far?3:t==='pheasant'?32:11,far?1:t==='pheasant'?2:3,(u,v,put)=>{
+      const x=-length*u+(lyre?az*.244*a**3*u*u:0)+ay*(q.game?.038:0)*u**6*(2*v-1)**2
+      const spread=az*(t==='swan'?0.509-0.109*u:lyre?.412+.411*u:t==='capercaillie'?.228+.603*u:.294+u*(slender?.172:fork?.849:.475))
+      const z=spread*(f+(v-0.5)*(t==='swan'?4.4:fanWidth)/n*(1-0.45*u**10))+
+        (lyre?Math.sign(f)*az*0.34*a**3*Math.sin(pi*u*0.72):0)
+      const y=ay*(0.102*(1-a*a)-0.043*u*u+0.029*Math.sin(pi*v)+0.019*f+(t==='swan'?0.051:-0.11)*u)+
+        (lyre?ay*.796*a**4*u**2.62:t==='capercaillie'?ay*.308*a**4*u**1.3:0)+(q.game?ay*.254*u:0)
       let c=p.tail
+      if(k==='pheasant-hen'&&Math.sin(33*u+9*f)>0.21) c=0x493a2e
+      if(k==='grey-partridge'&&u>0.79) c=0x332a28
+      if(k==='capercaillie')c=u>.765&&u<.957&&v>.22&&v<.605&&Math.sin(24*f)>-.326?0xcad3cc:0x22242a
+      if(k==='black-grouse')c=a<.78&&u<.896?0xf5ebd7:0x27323b
+      if(k==='rock-ptarmigan'&&u>0.76&&a>0.54) c=0x272724
       if ((k==='white-wagtail'&&a>0.71)||(t==='dove'&&u>0.704)||
         (k==='barn-swallow'&&u>0.49&&u<0.695&&a<0.87)) c=white
       if ((t==='pigeon'||t==='falcon'||k==='bullfinch')&&u>0.78&&u<0.972) c=black
-      const bar=(p.striped||p.hunter)&&Math.cos(29*u)>0.42
-      put(x,y+(t==='swan'?0.071*ay*(u-0.65*a):0),z,c,(0.735+0.265*Math.sin(pi*v))*(bar?0.58:1))
+      if(t==='pheasant')c=k==='pheasant'?0xaf7949:0x967451
+      const bar=t==='pheasant'?Math.cos(88*u+.82*i+Math.abs(v-.5)*.605)>.438:(p.striped||p.hunter)&&Math.cos(29*u)>0.42
+      put(x,y+(t==='swan'?0.071*ay*(u-0.65*a):0),z,c,(0.735+0.265*Math.sin(pi*v))*(bar?t==='pheasant'?.121:.58:1))
     })
   }
 }
@@ -543,6 +604,15 @@ function stance(q) {
       [x*0.79,-length+r*0.71,z*0.84,r*0.47],[x,-length+r*0.036,z,r*0.05]],
     (u)=>u>0.63?dark:legColour,far?3:6)
   }
+  if(!far&&['capercaillie','hazel','ptarmigan'].includes(t)) {
+    const feather=t==='ptarmigan'?paint(p.belly):paint(p.back)
+    const shade=feather.clone().multiplyScalar(0.82)
+    for(let i=0;i<3;i++) {
+      const u=i/2
+      oval(root,[-hock*(0.39+0.12*u),-length*(0.61+0.15*u),0],
+        [r*(2.5-0.42*u),length*(0.18-0.035*u),r*(2.75-0.5*u)],i===1?shade:feather,0.11)
+    }
+  }
   return root.position.y-length
 }
 function neck(q) {
@@ -561,6 +631,7 @@ function neck(q) {
       path.push([x,delta.y*u,0,r,r*0.92])
     }
     const tone=(u,v)=>{
+      if(k==='pheasant-hen') return u<0.5?0x9b7c55:0x806344
       if ((k==='mallard'||t==='pheasant')&&u<0.44) return u>0.31?white:p.chest
       if (t==='dove'&&u>0.48&&u<0.61&&v>0) return black
       if (k==='wood-pigeon'&&u>0.34&&u<0.58 &&Math.abs(v)<0.57) return white
@@ -582,7 +653,8 @@ function neck(q) {
 }
 
 export function buildBird(key,far=false) {
-  const entry=animalSpecies[key],{span,length,profile:t}=entry
+  const entry=animalSpecies[key],{span,length}=entry
+  const t=gamebirdProfiles[key]??entry.profile
   const root=new T.Group()
   function joint(name,pos=[0,0,0]) {
     const g=new T.Group()
@@ -591,35 +663,45 @@ export function buildBird(key,far=false) {
     root.add(g)
     return g
   }
-  const [ax,ay,az,h,bill,tailLength,leg,chord]=forms[t].map(v=>v*length)
-  const palette=plumage(entry)
+  const game=uplandForms[key]
+  const [ax,ay,az,h,bill,tailLength,leg,chord,pollX,pollY]=(game??forms[t]).map(v=>v*length)
+  const palette=plumage(t===entry.profile?entry:{...entry,profile:t})
   const long=['swan','stork','crane','heron','goose','cormorant','grebe'].includes(t)
   const neckRoot=V(ax*0.57,ay*0.39,0)
   const headCentre=V(ax*(t==='owl'?0.484:long?1.39:t in necks?0.955:0.797),
     ay*(t==='owl'?0.984:long?0.8:t in necks?0.557:0.921)+(necks[t]??0.028)*length,0)
+  if(game){
+    neckRoot.set(ax*.604,ay*.309,0)
+    headCentre.set(pollX,pollY,0)
+  }
   if(t==='swan') {
     neckRoot.set(0.178*length,0.101*length,0)
     headCentre.set(0.158*length,0.416*length,0)
   }
   const body=joint('body'),head=joint('head',headCentre.toArray())
-  const q={joint,far,k:key,t,body,head,neckRoot,headCentre,span,length,ax,ay,az,h,bill,tailLength,
+  const q={joint,far,k:key,t,game,body,head,neckRoot,headCentre,span,length,ax,ay,az,h,bill,tailLength,
     leg,chord,palette,webbed:['swan','goose','duck','grebe'].includes(t),...geometry(far)}
   if(t==='swan') {
     swanBody(q)
     swanHead(q)
   } else {
     trunk(q)
-    neck(q)
-    face(q)
+    if(game){
+      gameNeck(q)
+      gameHead(q)
+    }else{
+      neck(q)
+      face(q)
+    }
   }
   wingPair(q)
   fan(q)
   const foot=stance(q)
   const rear=-0.935*ax-tailLength
-  const front=headCentre.x+1.04*h+bill
+  const front=q.beak?.[0]??headCentre.x+1.04*h+bill
   const top=headCentre.y+1.1*h
   const anchors={
-    head:headCentre.toArray(), neck:neckRoot.toArray(), beak:[front,headCentre.y-0.123*h,0],
+    head:headCentre.toArray(), neck:neckRoot.toArray(), beak:q.beak??[front,headCentre.y-0.123*h,0],
     feet:[-0.113*ax,-0.657*ay,0],stand:[-0.113*ax,foot,0],width:[az,ay,ax],
   }
   if(t==='swan') anchors.airHead=[0.534*length,0.084*length,0]

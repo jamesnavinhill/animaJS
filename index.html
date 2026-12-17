@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101916">
-  <meta name="description" content="Explore 171 animated animals in Three.js. Watch a kestrel hunt, follow a starling flock or inspect the wings of a common blue.">
+  <meta name="description" content="Explore 263 animated animal models in Three.js. Follow a herd of red deer, watch a kestrel hunt or inspect the wings of a common blue.">
   <link rel="icon" href="data:,">
   <title>animaJS · Three.js Wildlife Lab</title>
   <link rel="stylesheet" href="./example/study.css">
@@ -36,13 +36,14 @@
     <symbol id="play-shape" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 12 8-12 8Z"/></symbol>
     <symbol id="replay-shape" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6"/></symbol>
     <symbol id="camera-shape" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="chevron-shape" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="more-shape" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
   </svg>
   <main id="viewer">
-    <canvas id="canvas" tabindex="0" aria-label="3D scene. Drag to orbit, scroll to zoom, press Space to pause."></canvas>
+    <canvas id="canvas" tabindex="0" aria-label="3D scene. Drag to orbit, scroll to zoom, press Space to pause. Use left and right for animals, up and down for motions."></canvas>
     <div id="loading" role="status">Loading specimens…</div>
     <header>
-      <a class="brand" href="https://github.com/maxliebscher/animaJS" target="_blank" rel="noopener" title="animaJS on GitHub" aria-label="animaJS on GitHub"><svg><use href="#dragon-shape"/></svg><span>animaJS</span><small>0.4</small></a>
+      <a class="brand" href="https://github.com/maxliebscher/animaJS" target="_blank" rel="noopener" title="animaJS on GitHub" aria-label="animaJS on GitHub"><svg><use href="#dragon-shape"/></svg><span>animaJS</span><small>0.5</small></a>
       <nav class="tabs worlds" aria-label="Habitat" id="worlds">
         <button data-world="plane" aria-pressed="true">Plane</button>
         <button data-world="globe" aria-pressed="false">Sphere</button>
@@ -54,17 +55,22 @@
         <button id="full" class="icon" title="Full screen" aria-label="Full screen"><svg><use href="#full-shape"/></svg></button>
       </div>
     </header>
+    <nav id="browse" aria-label="Browse animals" hidden>
+      <button id="prevAnimal" class="icon" aria-label="Previous animal" aria-keyshortcuts="ArrowLeft"><svg aria-hidden="true"><use href="#chevron-shape"/></svg><span></span></button>
+      <button id="nextAnimal" class="icon" aria-label="Next animal" aria-keyshortcuts="ArrowRight"><svg aria-hidden="true"><use href="#chevron-shape"/></svg><span></span></button>
+    </nav>
     <div id="activities" class="tabs" role="group" aria-label="Bird behaviour" hidden>
       <button data-activity="rest">Perch</button><button data-activity="flight">Flight</button><button data-activity="flock">Flock</button>
       <button data-activity="hunt" id="hunt" hidden>Hunt</button>
     </div>
     <div id="gaits" class="tabs" role="group" aria-label="Animal behaviour" hidden>
-      <button id="prevGait" title="Previous motion" aria-label="Previous motion">‹</button>
+      <button id="prevGait" title="Previous motion" aria-label="Previous motion" aria-keyshortcuts="ArrowUp"><svg aria-hidden="true"><use href="#chevron-shape"/></svg></button>
       <select id="gait" aria-label="Motion"></select>
-      <button id="nextGait" title="Next motion" aria-label="Next motion">›</button>
+      <button id="nextGait" title="Next motion" aria-label="Next motion" aria-keyshortcuts="ArrowDown"><svg aria-hidden="true"><use href="#chevron-shape"/></svg></button>
     </div>
     <aside id="panel" hidden>
       <div class="section"><strong>Environment</strong><button id="close" class="icon" aria-label="Close">×</button></div>
+      <label class="line" id="sculptRow" hidden title="Optional model with a 2K coat. Press M to compare.">Textured sculpt <input type="checkbox" id="sculpt" aria-keyshortcuts="M"></label>
       <label class="line">Model detail <select id="detail"><option value="auto">Automatic</option><option value="close">Close study</option><option value="standard">Standard</option><option value="far">Distant only</option></select></label>
       <label class="line">Biome <select id="biome"><option value="">Specimen view</option></select></label>
       <div id="fieldControls" hidden>
@@ -82,19 +88,21 @@
       <button id="harvest" class="action">Pick flower</button>
       <div class="section"><strong>Field studies</strong></div>
       <div id="studies">
-        <button data-demo="kestrel">Kestrel &amp; vole</button><button data-demo="glow-worm">After sunset</button>
+        <button data-demo="kestrel">Kestrel &amp; vole</button><button data-demo="lesser-glow-worm">After sunset</button>
         <button data-demo="common-frog">Wet meadow</button><button data-demo="earthworm">After rain</button>
       </div>
       <div class="section"><strong>Diagnostics</strong><a id="backend" href="?backend=gpu">WebGL2</a></div>
-      <label class="line">Contact points <input type="checkbox" id="contacts"></label>
+      <label class="line">Skeleton &amp; contacts <input type="checkbox" id="contacts"></label>
       <label class="line">Neutral backdrop <input type="checkbox" id="studio"></label>
       <button class="action" id="opposite" hidden>View far side</button>
       <dl id="numbers"></dl>
       <a href="./assets/credits/InsectWorld.txt" target="_blank" rel="noopener">63 adapted models · © 2026 xr843 · MIT</a>
     </aside>
     <div class="caption">
-      <div class="kicker"><span id="counter"></span><i></i><span id="status"></span></div>
-      <h1 id="title"></h1><p id="latin"></p>
+      <div class="kicker"><span id="counter"></span><i></i><span id="status"></span>
+        <button id="compare" hidden aria-pressed="false" aria-keyshortcuts="M" title="Compare with the optional 2K sculpt (M)">2K sculpt <kbd>M</kbd></button>
+      </div>
+      <h1 id="title" aria-live="polite" aria-atomic="true"></h1><p id="latin"></p>
       <button id="activate" hidden>Restore active conditions</button>
     </div>
     <div class="lens tabs" id="cameras" role="group" aria-label="Camera">
@@ -106,7 +114,7 @@
     <div class="section"><strong>Field collection</strong><output id="found"></output><button class="icon" id="dismiss" aria-label="Close species list">×</button></div>
     <div class="filters">
       <input id="search" type="search" placeholder="Search common or scientific name" aria-label="Find an animal">
-      <select id="packs" aria-label="Collection"><option value="">All collections</option><option id="siteOption" value="nearby" hidden>Active here</option><option value="regional">Central Europe</option><option value="birds">All birds</option><option value="all-mammals">All mammals</option><option value="invertebrates">Invertebrates</option></select>
+      <select id="packs" aria-label="Collection"><option value="">All collections</option><option id="siteOption" value="nearby" hidden>Active here</option><option value="regional">European collection</option><option value="farm">Farm &amp; companions</option><option value="birds">All birds</option><option value="all-mammals">All mammals</option><option value="invertebrates">Invertebrates</option></select>
     </div>
     <div id="catalogList"></div>
     <p id="empty" hidden>No matches. Try a shorter name or choose all collections.</p>
@@ -120,7 +128,7 @@
       <button data-filter="reptiles" aria-haspopup="dialog"><svg viewBox="0 0 40 40"><path d="M5 31q9 3 14-7t10-9l5-3 3 1-1 4-6 2q-7 11-11 12-6 3-14 0m18-9 5 5 6-1m-15-1-6-4-1-6m17 2-6-6 1-5m-6 20 3 6 6 1m6-19v.6"/></svg>Reptiles</button>
       <button data-filter="amphibians" aria-haspopup="dialog"><svg viewBox="0 0 40 40"><path d="M7 25Q3 18 10 14c3-2 8-2 12-1l4-5q5-4 7 3l4 4-1 3-10 3-3 6 7 4h-9l-3-7M7 22Q4 14 12 16l5 4-9 10 6 2H3l6-9M30 11v1m-3 4 9-1"/></svg>Amphibians</button>
       <button data-filter="freshwater" aria-haspopup="dialog"><svg viewBox="0 0 40 40"><path d="M37 20Q27 6 13 16L4 10Q8 20 4 30l9-6q15 9 24-4zm-11-7q-6 7 0 14m-12-11 0 8m16-6v1M14 15l4-7 6 5m-6 13 6 6 1-6"/></svg>Fish</button>
-      <button id="more" aria-label="Browse all animals" title="Browse all animals" aria-haspopup="dialog"><svg><use href="#more-shape"/></svg><span></span></button>
+      <button id="more" aria-label="Browse all animals" title="Browse all animals (/)" aria-keyshortcuts="/" aria-haspopup="dialog"><svg><use href="#more-shape"/></svg><span></span></button>
     </div>
     <div class="transport">
       <button class="icon" id="replay" aria-label="Restart" title="Restart"><svg><use href="#replay-shape"/></svg></button>

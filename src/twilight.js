@@ -1,5 +1,6 @@
 import {Matrix4,Vector2,Vector3} from 'three'
-import {makeFrame,orient,offset,TAU,makeSurface} from './frame.js'
+import {makeFrame,orient,offset,smooth,TAU,makeSurface} from './frame.js'
+import {canSignal} from './litter.js'
 import {solver} from './joints.js'
 
 function makeBat(model,pose) {
@@ -61,15 +62,62 @@ function makeGnat(model,pose,midge) {
   }
 }
 
+function makeFlyingGlowWorm(model,pose) {
+  const pivots=Object.fromEntries(model.parts.map(p=>[p.part,p.pivot]))
+  const m=pose.transforms=Object.fromEntries(model.parts.map(p=>[p.part,new Matrix4().setPosition(p.pivot)]))
+  const sides=[-1,1].map(s=>{
+    const side=s<0?'L':'R'
+    return {s,wing:'silkwing'+side,cover:'elytron'+side,legs:'legs'+side}
+  })
+  const tmp=new Matrix4(),extent=new Vector3(),delta=pivots.lantern.clone().sub(pivots.abdomen)
+  return function signal(t,phase,input) {
+    const {sin,cos}=Math
+    // Slow the membrane stroke for inspection. The covers have their own
+    // hinges and barely move while the flexible wings reverse direction.
+    const beat=TAU*7.46*t+phase+.347*sin(3.43*t+phase)
+    const stroke=sin(beat-.093*cos(beat)),fold=cos(beat)
+    const open=pose.flight=input.wingOpen??1
+    const coverLift=smooth(.03,.61,open),unfold=smooth(.22,.91,open)
+    for(const {s,wing,cover,legs} of sides) {
+      m[cover].makeRotationZ((-.658-.036*sin(t*4.31+phase+s))*coverLift)
+        .multiply(tmp.makeRotationY(s*(.313+.021*stroke)*coverLift)).setPosition(pivots[cover])
+      m[wing].makeRotationX((-s*(.093+.865*stroke)-.21*pose.bank)*unfold)
+        .multiply(tmp.makeRotationY(s*(-1.056+(1.453+.226*fold)*unfold)))
+        .multiply(tmp.makeRotationZ((.562*fold-.089*stroke)*unfold))
+        .scale(extent.setScalar(.024+.976*unfold)).setPosition(pivots[wing])
+      m[legs].makeRotationZ(.074+.111*cos(3.48*t+s+phase))
+        .multiply(tmp.makeRotationX(s*.079*sin(3.32*t+phase))).setPosition(pivots[legs])
+    }
+    const raise=(.221+.081*sin(2.42*t+phase))*open
+    m.abdomen.makeRotationZ(raise).multiply(tmp.makeRotationY(.066*sin(t*2.7+phase))).setPosition(pivots.abdomen)
+    // A mostly continuous glow with two short, uneven interruptions.
+    const cycle=t*.44+phase/TAU+.021*sin(t*2.3+phase)
+    const u=cycle-Math.floor(cycle)
+    const dark=smooth(.192,.225,u)*(1-smooth(.249,.282,u))+
+      smooth(.779,.81,u)*(1-smooth(.825,.851,u))
+    pose.glow=canSignal(input)&&open>.4?(.949+.045*sin(t*2.1+phase))*(1-dark):0
+    const light=.024+.976*pose.glow
+    m.lantern.makeScale(light,light,light).setPosition(delta).premultiply(m.abdomen)
+    pose.state='signal'
+    pose.action=open<.4?'Resting':pose.glow>.12?'Signalling in flight':'Searching in flight'
+  }
+}
+
 export function makeTwilight({model,water,ground,phase=0,path}={}) {
   const surface=ground??water??makeSurface()
   const bat=model.key==='common-pipistrelle',midge=model.key==='common-midge'
+  const beetle=model.key==='lesser-glow-worm'
   const pose=Object.assign(makeFrame(),{phase,flight:1,pitch:0,bank:0})
-  const animate=bat?makeBat(model,pose):makeGnat(model,pose,midge)
+  const animate=bat?makeBat(model,pose):beetle?makeFlyingGlowWorm(model,pose):makeGnat(model,pose,midge)
   const here=new Vector2(),before=here.clone(),after=here.clone(),front=new Vector3()
   const centre=makeFrame(),frame=makeFrame()
   function curve(t,out) {
     if(path) {path(t,out);return}
+    if(beetle){
+      const a=phase+t*1.737+.085*Math.sin(2.62*t+phase)
+      out.set(.221*Math.sin(a),.193*Math.cos(a)+.019*Math.sin(a*2.38))
+      return
+    }
     const a=phase+t*(bat?1.54:1.04)
     const r=bat?0.843:0.026
     out.set(r*Math.sin(a),r*(0.48*Math.sin(a*2+0.51)+0.152*Math.sin(a*2.62)))
@@ -81,15 +129,15 @@ export function makeTwilight({model,water,ground,phase=0,path}={}) {
     // Keep lens-scale soil roughness out of aerial steering.
     if(!surface.center&&surface.frame) orient(frame,surface.frame.up,surface.frame.forward)
     else orient(frame,centre.up,centre.forward)
-    const rise=bat?0.816+0.113*Math.sin(t*3.481+phase)+0.0048*Math.sin(t*28.3-1.41):
+    const rise=beetle?.129+.027*Math.sin(1.54*t+phase)+.0039*Math.sin(6.11*t):bat?0.816+0.113*Math.sin(t*3.481+phase)+0.0048*Math.sin(t*28.3-1.41):
       0.082+0.0059*Math.sin(3.453*t+phase)+0.0012*Math.sin(6.142*t)
     front.copy(frame.forward).multiplyScalar(after.x-before.x).addScaledVector(frame.across,after.y-before.y)
     orient(pose,frame.up,front)
     offset(pose.position,{...frame,position:centre.position},0,rise,0)
     pose.seconds=t
-    pose.pitch=bat?input.pitch??0.187*Math.cos(3.481*t+phase):0.07+0.219*Math.sin(2.262*t+phase)
-    pose.bank=bat?input.bank??0.48*Math.sin(1.54*t+phase+0.36):0.18*Math.sin(t*3.827+phase)
-    animate(t,phase)
+    pose.pitch=input.pitch??(beetle?.087+.102*Math.cos(1.54*t+phase):bat?.187*Math.cos(3.481*t+phase):.07+.219*Math.sin(2.262*t+phase))
+    pose.bank=input.bank??(beetle?.156+.083*Math.sin(2.96*t+phase):bat?.48*Math.sin(1.54*t+phase+.36):.18*Math.sin(t*3.827+phase))
+    animate(t,phase,input)
     return pose
   }
 }

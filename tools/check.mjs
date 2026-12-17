@@ -181,6 +181,8 @@ async function offline(browser) {
   await idle(page)
   assert.equal(await page.evaluate(() => window.study.playing), false)
   await click(page, '#more')
+  assert.equal(await page.locator('#packs option[value=sculpts]').count(),0)
+  assert.equal(await page.locator('#compare').isVisible(),false)
   await page.locator('#packs').selectOption('regional')
   assert.equal(await page.locator('#catalogList button:visible').count(), regionalAnimalKeys.length)
   await click(page, '#catalogList [data-species="peacock"]')

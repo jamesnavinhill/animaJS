@@ -1,29 +1,66 @@
 <h1 align="center">animaJS</h1>
-<p align="center">Animated wildlife for <strong>Three.js</strong> · WebGPU &amp; WebGL 2</p>
+<p align="center">Wildlife for <strong>Three.js</strong> · WebGPU &amp; WebGL&nbsp;2</p>
 
 <p align="center">
   <a href="https://maxliebscher.github.io/animaJS/"><img src="docs/media/open-lab.svg" width="328" alt="Launch live demo"></a>
 </p>
 
 <p align="center">
-  <a href="https://maxliebscher.github.io/animaJS/?living=cat"><img src="docs/media/living-habitats.webp" width="100%" alt="A cat jumps, a fox pounces, a squirrel stops, a sand lizard moves through grass, a blackbird catches a worm, roach swim in a school and a kestrel lifts off with a vole"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=horse&amp;activity=walk&amp;sculpt=1&amp;detail=close"><img src="docs/media/animal-motion.webp" width="100%" alt="A motion study recorded in the lab, from a bay horse in stride to a lesser glow-worm in flight"></a>
 </p>
 
 <p align="center">
-  <a href="#living-habitats">Living habitats</a> ·
-  <a href="https://maxliebscher.github.io/animaJS/?catalog&amp;pause">Animal library</a> ·
-  <a href="#field-studies">Field studies</a> ·
+  <a href="https://maxliebscher.github.io/animaJS/?catalog&amp;pause">263 models</a> ·
+  <a href="https://maxliebscher.github.io/animaJS/?catalog=sculpts&amp;pause">12 optional sculpts</a> ·
+  <a href="docs/WILDLIFE.md#try-the-encounters">24 live encounters</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="docs/API.md">API guide</a> ·
+  <a href="docs/API.md">API</a> ·
   <a href="https://maxliebscher.github.io/animaJS/example.html">Minimal scene</a> ·
-  <a href="LICENSE">MIT license</a>
+  <a href="LICENSE">MIT</a>
 </p>
 
-Rain brings earthworms to the surface. A blackbird spots one from a branch. Step into the garden too soon and the bird takes off, leaving the worm time to disappear.
+A foal catches up with its mother. A kestrel dives for a vole. At dusk, small green lights cross the hedge. Open any picture to watch the scene in real time.
 
-animaJS brings wildlife to Three.js scenes. Place a single animal on your terrain, or give a population food, cover and somewhere to sleep. The same rigs work on flat ground, moving surfaces and spherical worlds.
+animaJS brings wildlife to Three.js. Place a single animal on your terrain, or give a population food, cover and somewhere to sleep. The same rigs work on flat ground, moving surfaces and spherical worlds.
+
+## Animals in motion
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?species=horse&amp;activity=trot&amp;sculpt=1&amp;detail=close&amp;t=0.222&amp;yaw=0.354&amp;elevation=0.047&amp;zoom=1.056"><img src="docs/media/bay-horse.webp" width="49%" alt="A bay horse in mid-trot"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=cow&amp;activity=graze&amp;sculpt=1&amp;detail=close&amp;t=0.72&amp;yaw=0.229&amp;elevation=0.053&amp;zoom=0.967"><img src="docs/media/holstein.webp" width="49%" alt="A Holstein cow grazing with its neck lowered"></a>
+</p>
+
+Watch the horse change from [walk](https://maxliebscher.github.io/animaJS/?species=horse&activity=walk&sculpt=1) to [trot](https://maxliebscher.github.io/animaJS/?species=horse&activity=trot&sculpt=1), [canter](https://maxliebscher.github.io/animaJS/?species=horse&activity=canter&sculpt=1) and [gallop](https://maxliebscher.github.io/animaJS/?species=horse&activity=gallop&sculpt=1). Press **↑** or **↓** to change the gait without losing the camera angle. Turn on [contact markers](https://maxliebscher.github.io/animaJS/?species=horse&activity=walk&sculpt=1&contacts=1) to follow each hoof through the stride.
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?species=roe-fawn&amp;activity=walk&amp;sculpt=1&amp;detail=close&amp;t=0.62&amp;yaw=0.532&amp;elevation=0.053&amp;zoom=1.094"><img src="docs/media/roe-fawn.webp" width="49%" alt="The spotted summer coat of a roe deer fawn"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=domestic-cat&amp;activity=jump&amp;sculpt=1&amp;detail=close&amp;t=1.332&amp;yaw=0.079&amp;elevation=0.04&amp;zoom=0.961"><img src="docs/media/running-cat.webp" width="49%" alt="A tabby reaching forward to land"></a>
+</p>
+
+The [motion guide](docs/MOTION.md) shows how measured stride curves, joint constraints and terrain samples work together. Animation runs in code. The optional [textured sculpts](https://github.com/maxliebscher/animaJS/tree/main/extras/sculpts) add detailed surfaces to twelve existing animals. Each file includes its own distant mesh. Press **M** on a supported animal to compare both versions.
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?species=norwegian-forest-cat&amp;activity=walk&amp;sculpt=1&amp;detail=close&amp;t=0.21&amp;yaw=0.38&amp;elevation=0.023&amp;zoom=0.82"><img src="docs/media/norwegian-forest-cat.webp" width="49%" alt="A Norwegian Forest Cat crossing the grass"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=persian-cat&amp;activity=groom&amp;sculpt=1&amp;detail=close&amp;t=1.806&amp;yaw=0.315&amp;elevation=0.029&amp;zoom=0.815"><img src="docs/media/persian-cat.webp" width="49%" alt="A blue Persian rests between strokes while cleaning a raised paw"></a>
+</p>
+
+Compare a [Persian](https://maxliebscher.github.io/animaJS/?species=persian-cat&activity=groom&sculpt=1), a [Norwegian Forest Cat](https://maxliebscher.github.io/animaJS/?species=norwegian-forest-cat&activity=groom&sculpt=1) and a [Siamese](https://maxliebscher.github.io/animaJS/?species=siamese-cat&activity=groom&sculpt=1) at their morning wash. Each follows its own paw with its muzzle. The [pedigree cats](https://maxliebscher.github.io/animaJS/?catalog=cats&pause) include a kitten for each breed.
 
 ## Living habitats
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?living=stable&amp;t=.73&amp;sculpt=1"><img src="docs/media/mare-and-foal.webp" width="49%" alt="A foal follows its mother past a grey horse"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?living=kittens&amp;t=1.34&amp;sculpt=1"><img src="docs/media/barn-cats.webp" width="49%" alt="Two kittens following a tabby towards a bowl"></a>
+</p>
+
+Follow the [mare and foal](https://maxliebscher.github.io/animaJS/?living=stable&sculpt=1) or the [barn cats](https://maxliebscher.github.io/animaJS/?living=kittens&sculpt=1). Change the animal in focus and approach the family. Watch how the young keep space beside an adult as it turns or stops.
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?living=yard&amp;t=1.256"><img src="docs/media/hen-and-chicks.webp" width="49%" alt="A hen leads two chicks across the yard"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?living=lodge&amp;t=.84"><img src="docs/media/willow-bank.webp" width="49%" alt="A beaver swims past the reeds on the riverbank"></a>
+</p>
+
+Walk through the [farmyard](https://maxliebscher.github.io/animaJS/?living=yard), then head for [the riverbank](https://maxliebscher.github.io/animaJS/?living=lodge). Use **Follow** to change the animal in focus. Waterbirds and swimming mammals leave a wake.
 
 <p align="center">
   <a href="https://maxliebscher.github.io/animaJS/?living=rain&amp;t=1.45"><img src="docs/media/after-rain.webp" width="49%" alt="A blackbird looking for earthworms in a wet garden"></a>
@@ -33,30 +70,41 @@ animaJS brings wildlife to Three.js scenes. Place a single animal on your terrai
 In [After the rain](https://maxliebscher.github.io/animaJS/?living=rain), press **A** to approach, then step back. At [the pond](https://maxliebscher.github.io/animaJS/?living=frog), slow down the action to see the frog land before its tongue reaches for the fly. Open the animal count to see what each animal has noticed.
 
 <p align="center">
-  <a href="https://maxliebscher.github.io/animaJS/?living=cat&amp;t=1.65"><img src="docs/media/vole-pounce.webp" width="49%" alt="A domestic cat stalking a common vole in the grass"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?living=cat&amp;t=1.689&amp;sculpt=1"><img src="docs/media/vole-pounce.webp" width="49%" alt="A tabby stalking a common vole in the grass"></a>
   <a href="https://maxliebscher.github.io/animaJS/?living=fox&amp;t=2.5"><img src="docs/media/through-the-grass.webp" width="49%" alt="A red fox hunting along a hedgerow"></a>
 </p>
 
 Watch the [cat](https://maxliebscher.github.io/animaJS/?living=cat) lower its shoulders and creep closer. Raise the grass to give the vole a chance to escape. Compare the [fox’s leap](https://maxliebscher.github.io/animaJS/?living=fox) with the [kestrel’s dive](https://maxliebscher.github.io/animaJS/?living=kestrel). Press **R** to replay the same starting conditions.
 
 <p align="center">
-  <a href="https://maxliebscher.github.io/animaJS/?living=night&amp;t=2.0"><img src="docs/media/under-the-hedge.webp" width="49%" alt="A hedgehog foraging in the dark"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?living=night&amp;t=1.59"><img src="docs/media/under-the-hedge.webp" width="49%" alt="A hedgehog forages among glow-worms"></a>
   <a href="https://maxliebscher.github.io/animaJS/?living=stream&amp;t=1.89"><img src="docs/media/school.webp" width="49%" alt="Roach swimming in a school below the surface"></a>
 </p>
 
-Switch the lights on [under the hedge](https://maxliebscher.github.io/animaJS/?living=night), or move an observer through a [school of fish](https://maxliebscher.github.io/animaJS/?living=stream). Explore [all twelve encounters](docs/WILDLIFE.md#try-the-encounters) and [connect your own game world](docs/WILDLIFE.md#simulate-a-tile). The simulation runs independently of Three.js and updates distant animals less often.
+Switch the lights on [under the hedge](https://maxliebscher.github.io/animaJS/?living=night), or move an observer through a [school of fish](https://maxliebscher.github.io/animaJS/?living=stream). Watch [the habitat reel](docs/media/living-habitats.webp), explore [all 24 encounters](docs/WILDLIFE.md#try-the-encounters) and [connect your own game world](docs/WILDLIFE.md#simulate-a-tile). The simulation runs independently of Three.js and updates distant animals less often.
 
 ## Animal library
 
-**171 models · 27 packs · 118 Central European habitat presets**
+**263 models · 42 packs · 210 European habitat profiles**
 
-Browse [87 insects, an earthworm and two molluscs](https://maxliebscher.github.io/animaJS/?catalog=invertebrates&pause), [56 birds](https://maxliebscher.github.io/animaJS/?catalog=birds&pause), [12 mammals](https://maxliebscher.github.io/animaJS/?catalog=all-mammals&pause), [six reptiles](https://maxliebscher.github.io/animaJS/?catalog=reptiles&pause), [five amphibians](https://maxliebscher.github.io/animaJS/?catalog=amphibians&pause) and [two fish](https://maxliebscher.github.io/animaJS/?catalog=freshwater&pause). Open any picture to try its scene. Drag to orbit, scroll to zoom and press **Space** to pause.
+Browse [88 insects, an earthworm and two molluscs](https://maxliebscher.github.io/animaJS/?catalog=invertebrates&pause), [70 birds](https://maxliebscher.github.io/animaJS/?catalog=birds&pause), [89 mammals](https://maxliebscher.github.io/animaJS/?catalog=all-mammals&pause), [six reptiles](https://maxliebscher.github.io/animaJS/?catalog=reptiles&pause), [five amphibians](https://maxliebscher.github.io/animaJS/?catalog=amphibians&pause) and [two fish](https://maxliebscher.github.io/animaJS/?catalog=freshwater&pause). The counts include breeds, life stages and sex variants. The [regional guide](docs/REGIONS.md) covers wild and managed populations.
+
+**←** and **→** cycle through your selection. Press **/** to search, drag to orbit, scroll to zoom and press **Space** to pause. On a phone, flick sideways to change animals.
+
+### At the woodland edge
+
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?species=red-deer&amp;activity=roar&amp;detail=close&amp;t=0.883&amp;yaw=0.269&amp;elevation=0.017&amp;zoom=1.065"><img src="docs/media/red-deer.webp" width="49%" alt="A red deer stag lifting his head to roar"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=wild-boar&amp;activity=root&amp;detail=close&amp;t=0.62&amp;yaw=0.169&amp;elevation=0.031&amp;zoom=0.962"><img src="docs/media/wild-boar.webp" width="49%" alt="A wild boar rooting in the soil"></a>
+</p>
+
+Visit [a hind and calf](https://maxliebscher.github.io/animaJS/?living=deer) or [a sow and her striped piglets](https://maxliebscher.github.io/animaJS/?living=boar). Higher up, [ibex](https://maxliebscher.github.io/animaJS/?living=ridge) pick their way across the slope. Watch a [badger emerge from a sett](https://maxliebscher.github.io/animaJS/?living=sett) after dark.
 
 ### A closer look
 
 <p align="center">
-  <a href="https://maxliebscher.github.io/animaJS/?species=domestic-cat&amp;activity=stalk&amp;t=1.22&amp;yaw=0.42&amp;elevation=0.004&amp;zoom=0.37"><img src="docs/media/domestic-cat.webp" width="49%" alt="The eyes, whiskers and tabby markings of a stalking cat"></a>
-  <a href="https://maxliebscher.github.io/animaJS/?species=red-fox&amp;activity=trot&amp;t=1.29&amp;yaw=0.17&amp;elevation=-0.017&amp;zoom=0.966"><img src="docs/media/red-fox.webp" width="49%" alt="A red fox trotting with its tail out behind it"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=domestic-cat&amp;activity=walk&amp;detail=close&amp;t=0.229&amp;yaw=0.385&amp;elevation=0.024&amp;zoom=0.809"><img src="docs/media/domestic-cat.webp" width="49%" alt="A tabby walking with its tail out behind it"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=red-fox&amp;activity=trot&amp;detail=close&amp;t=0.309&amp;yaw=0.27&amp;elevation=0.078&amp;zoom=1.019"><img src="docs/media/red-fox.webp" width="49%" alt="A red fox trotting at the edge of the woods"></a>
 </p>
 
 Try a [slow walk](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=walk), a [jump](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=jump) or a [grooming break](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=groom). The cat and fox each have nine actions. Cycle through the detail settings to compare their coats and silhouettes.
@@ -89,7 +137,7 @@ Compare the [mute swan on water](https://maxliebscher.github.io/animaJS/?species
   <a href="https://maxliebscher.github.io/animaJS/?species=barn-owl&amp;hour=19&amp;t=1.45&amp;yaw=0.132&amp;elevation=0.026&amp;zoom=0.87"><img src="docs/media/barn-owl.webp" width="49%" alt="Barn owl looking across its perch at dusk"></a>
 </p>
 
-Follow [18 starlings](https://maxliebscher.github.io/animaJS/?species=starling&activity=flock) across the frame or visit a [barn owl at dusk](https://maxliebscher.github.io/animaJS/?species=barn-owl&hour=19). All 56 birds have a flight pose and a second activity on a perch, on the ground or in water. See the [original field reel](docs/media/wildlife-loop.gif) for more examples.
+Follow [18 starlings](https://maxliebscher.github.io/animaJS/?species=starling&activity=flock) across the frame or visit a [barn owl at dusk](https://maxliebscher.github.io/animaJS/?species=barn-owl&hour=19). The bird packs also include [a flushing pheasant](https://maxliebscher.github.io/animaJS/?living=flush) and [a chicken hatchling](https://maxliebscher.github.io/animaJS/?species=chick&activity=walk) that stays on foot. See the [original field reel](docs/media/wildlife-loop.gif) for more examples.
 
 ## Field studies
 
@@ -128,11 +176,13 @@ Look for the breathing pore beneath the pale rim of the [Roman snail’s shell](
 ### After dark
 
 <p align="center">
-  <a href="https://maxliebscher.github.io/animaJS/?species=edible-dormouse&amp;hour=19&amp;t=7.72&amp;yaw=-0.092&amp;elevation=-0.041&amp;zoom=0.858"><img src="docs/media/edible-dormouse.webp" width="49%" alt="An edible dormouse with a raised, bushy tail"></a>
-  <a href="https://maxliebscher.github.io/animaJS/?species=glow-worm&amp;hour=23&amp;biome=meadow&amp;t=1.67&amp;yaw=-0.29&amp;elevation=0.1&amp;zoom=0.79"><img src="docs/media/glow-worm.webp" width="49%" alt="A common glow-worm signalling after sunset"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=glow-worm&amp;detail=close&amp;hour=23&amp;t=1.67&amp;yaw=-0.29&amp;elevation=0.1&amp;zoom=0.79"><img src="docs/media/glow-worm.webp" width="49%" alt="A wingless common glow-worm raising the lit end of her abdomen"></a>
+  <a href="https://maxliebscher.github.io/animaJS/?species=lesser-glow-worm&amp;hour=23&amp;t=0.061&amp;yaw=0&amp;elevation=0&amp;zoom=1.04"><img src="docs/media/lesser-glow-worm.webp" width="49%" alt="A male lesser glow-worm in flight with its wing covers raised"></a>
 </p>
 
-The [edible dormouse](https://maxliebscher.github.io/animaJS/?species=edible-dormouse&hour=19) balances its bushy tail as it moves. A [female glow-worm](https://maxliebscher.github.io/animaJS/?species=glow-worm&hour=23&biome=meadow&panel) raises its luminous abdomen. Try switching on **Artificial light** or advancing to morning.
+Two beetles light up the [same hedge](https://maxliebscher.github.io/animaJS/?living=night&t=1.59). The female [common glow-worm](https://maxliebscher.github.io/animaJS/?species=glow-worm&hour=23) raises her abdomen from the ground. The male [lesser glow-worm](https://maxliebscher.github.io/animaJS/?species=lesser-glow-worm&hour=23) carries his light in flight. They belong to [different species](docs/REGIONS.md). Switch on **Artificial light** to see how the display changes.
+
+At the edge of the wood, the [edible dormouse](https://maxliebscher.github.io/animaJS/?species=edible-dormouse&hour=19) balances its bushy tail as it moves. Look for [the pipistrelle](https://maxliebscher.github.io/animaJS/?living=dusk) hunting over the water.
 
 The optional [ecology module](docs/API.md#choose-a-site) filters the [regional selection](docs/REGIONS.md) before loading a model. Its nine biomes use the season, hour, moisture, weather, cover, water, flowers and artificial light. Use its results to place animals yourself or pass your site to the [population simulator](docs/WILDLIFE.md).
 
@@ -204,9 +254,9 @@ See the [complete minimal scene](example/minimal.js) for lights, camera, timing,
 
 ### Rendering at a distance
 
-Load one pack at a time. For a distant flock, [use just the small GLB](docs/API.md#load-just-the-distant-models). The eight farmland birds share a 375 KB distant file. In the [batching test](docs/VALIDATION.md#distant-draws), enabling `batchFar` reduced 18 flying starlings from eight draws to one. The host can skip whole patches before sampling poses.
+Load one pack at a time. For a distant flock, [use just the small GLB](docs/API.md#load-just-the-distant-models). The eight farmland birds share a 377 KB distant file. In the [batching test](docs/VALIDATION.md#distant-draws), enabling `batchFar` reduced 18 flying starlings from eight draws to one. The host can skip whole patches before sampling poses.
 
-For brief close encounters, opt into [extra fur and feathers](docs/API.md#optional-close-detail) on birds and mammals. One cat takes one draw at all three levels, with 1,810 triangles at distance, 33,940 at standard detail and 45,480 up close. See [measurements for a mixed population](docs/VALIDATION.md#living-habitats) before choosing your own budget.
+For brief close encounters, opt into [extra fur and feathers](docs/API.md#optional-close-detail) on birds and mammals. The standard domestic cat takes one draw at each level, with 1,848 triangles in the distance, 41,931 at standard detail and 53,471 up close. See [measurements for a mixed population](docs/VALIDATION.md#living-habitats) before choosing your own budget.
 
 ## Run the lab locally
 
@@ -224,20 +274,21 @@ Open the URL printed by the server. Use **Environment** to switch between WebGL 
 | Command | Result |
 | --- | --- |
 | `npm test` | Checks models, joints, terrain contact, hunting, activity, culling and TypeScript imports. |
-| `npm run build` | Writes the self-contained lab and minimal scene to `dist/index.html` and `dist/example.html` for offline use. |
+| `npm run build` | Writes the self-contained standard lab and minimal scene to `dist/index.html` and `dist/example.html`. The optional sculpts stay separate. |
 | `npm run build:pages` | Builds a static site in `dist/pages/` that fetches packs on demand. |
 | `npm run check:pages` | Checks the staged site under its project path on both renderers. |
 | `npm run qa` | Tests the offline build, camera, controls, layouts, transparency and 64 specimen views. |
 | `npm run collection` | Compares every model against a hidden control on a plane and a globe with both renderers. |
 | `npm run regional` · `npm run ecology` | Tests detailed contacts and the weather, habitat and hunting controls. |
-| `npm run wildlife` | Tests all twelve encounters on both renderers and a selection offline after `npm run build`. |
-| `npm run measure:wildlife` | Measures simulation, pose updates and drawing for a tile with 256 animals. |
+| `npm run wildlife` | Tests all 24 encounters on both renderers and a selection offline after `npm run build`. |
+| `npm run measure:wildlife` | Measures simulation, pose updates and drawing for 256 animals. Add `-- --herd` or `-- --sculpts` to compare the two sets of mammal meshes. |
 | `npm run measure` · `npm run motion` · `npm run batch` | Measures scene cost, motion at two metres and distant batching. |
 | `npm run gallery` · `npm run reel` | Renders the thumbnail atlas and a 1080p60 wildlife film. |
 | `npm run reel -- --habitats` | Renders the 1080p60 living habitats film using the same rigs and simulation as the lab. |
+| `npm run gallery -- --sculpts` · `npm run reel -- --sculpts` | Renders the optional atlas and the motion film. Add `--preview` to the reel command to check framing. |
 
 Browser checks use Chrome with hardware WebGPU support. Contact sheets and film exports use FFmpeg. The film check also uses ffprobe. See [measurements and test conditions](docs/VALIDATION.md).
 
 ## Credits
 
-[MIT license](LICENSE) · © 2026 maxliebscher. animaJS includes 108 original models and 63 adaptations of [Insect World](https://github.com/xr843/insect-world/tree/f140a541239c16ac70fe774d077d4d1d8083a9dd) geometry by xr843, © 2026, [MIT](assets/credits/InsectWorld.txt). The lab uses [Three.js](assets/credits/Three.txt). Retain the accompanying [notices](THIRD_PARTY.md) when sharing the library or individual models.
+[MIT license](LICENSE) · © 2026 maxliebscher. animaJS includes 200 original models and 63 adaptations of [Insect World](https://github.com/xr843/insect-world/tree/f140a541239c16ac70fe774d077d4d1d8083a9dd) geometry by xr843, © 2026, [MIT](assets/credits/InsectWorld.txt). The twelve optional replacements use geometry and base colours generated with [Tripo Studio](https://www.tripo3d.ai/). See [scope and attribution](THIRD_PARTY.md#optional-sculpted-animals). The lab uses [Three.js](assets/credits/Three.txt). Retain the accompanying [notices](THIRD_PARTY.md) when sharing the library or individual models.

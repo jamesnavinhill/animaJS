@@ -1,0 +1,55 @@
+# How the animals move
+
+[Inspect the horse](https://maxliebscher.github.io/animaJS/?species=horse&activity=walk&contacts=1) · [Watch the cat](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=walk&contacts=1) · [See the herd](https://maxliebscher.github.io/animaJS/?living=pasture) · [API](API.md)
+
+The runtime is procedural. A motion sample combines a path, gait phase, a few fitted curves and a joint solver. No video, inference model or motion database ships with the player. A curve measured on a particular animal describes one part of a stride. Other joints, activities and species involve varying amounts of anatomical inference. No animal here has a complete motion-captured repertoire.
+
+## From a reference to a step
+
+1. Identify successive contacts of the same foot. Align cycles at touchdown and measure displacement relative to the animal's size.
+2. Retain the timing and shapes that survive comparison across cycles. Distinguish the motion of the body over a foot from the motion of that foot in the world. Interpolate through the samples on a circular time axis for periodic signals.
+3. At runtime, sample the actual path and surface at contact. Keep a loaded hoof, toe or pad at its ground station until release. Guide the swinging limb between stations, then solve the links from both ends. The moving surface and stride geometry take precedence over a recorded angle.
+4. Rotate and translate the skin with the resulting joint palette. The near and distant animal use the same pose. The optional close coat inherits the root's blended weights, so it travels with the skin.
+
+The model faces +X with +Y up. The left limbs start on the negative Z side. Distances are in metres and the clock is in seconds. In the lab, enable the joint overlay with `?contacts=1`. Inspect the animal side-on for reach and toe slip, then from in front or behind for lateral sway and clearance. Camera tracking can hide a sliding foot. Check its position against the ground.
+
+## Skin fitting
+
+The [optional sculpts](https://github.com/maxliebscher/animaJS/tree/main/extras/sculpts) start with static geometry. Each animal has its own neutral stance and fitted joints. We tested the geometry in motion before splitting vertices for the colour atlas. A short edge that grows across the breastbone can pull out a visible flap when the head turns. The horse checks exclude head weights there and measure the added length of edges during walking, trotting, cantering, galloping, jumping and grazing.
+
+For the other major folds, we sampled poses and redistributed weights across the surface where neighbouring vertices pulled too far apart. The four influences per vertex stay fixed at runtime. The distant geometry was reduced using a compact description of those vertex paths, then checked against the poses again. Neither level loads the sampled poses at runtime.
+
+## What was measured
+
+### Horses
+
+- **Walk.** [Byström, Egenvall, Roepstorff and colleagues, 2018, S1 Video](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0204548#pone.0204548.s006), [CC BY](https://creativecommons.org/licenses/by/4.0/). The unrestrained treadmill sequence was tracked in side view across eleven complete cycles. Marker positions were checked in both playback directions. The fit uses the cycle median, manual corrections near occlusions and a smooth reconstruction of the hoof arcs. The compact tracks in [hoof-tracks.js](../src/hoof-tracks.js) describe the back, the poll, the near-side limbs and the swing from one hoof station to the next. The opposite side is phase shifted. This footage measures a projection. It cannot resolve the full transverse movement of the joints.
+- **Trot.** [Byström et al., 2023, Supplementary Information](https://doi.org/10.1038/s41598-023-44223-2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source contains normalised optical pelvic roll curves. We retained 1,651 complete cycles of 200 samples, averaged within each of 100 horses first, and gave the horses equal weight. The balanced fit subtracts the opposite half-cycle, halves the difference and keeps harmonics 1, 3 and 5. We rescaled it to the median of the individual median roll ranges, about 8.4 degrees, and sampled it at 20 phases. Positive roll lowers the right side. The phase origin is left hind contact. Pelvic pitch and yaw are authored separately.
+- **Scale and timing.** [Gmel et al., EquiMoves study data, version 2](https://data.mendeley.com/datasets/c24tf9332k/2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and [Hardeman et al., 2020, supporting data](https://doi.org/10.1371/journal.pone.0222822) informed the checks on period, stance fractions, wither excursion and pelvic range. At its nominal pace the bay walks at about 1.59 m/s and trots at 3.83 m/s. These are animation settings. Breed, speed, footing and measurement protocol matter.
+- **Faster gaits.** The three-beat canter has its own support order. The four-beat gallop uses a separate swing envelope studied against [Eadweard Muybridge, Animal Locomotion, plate 626](https://www.nga.gov/artworks/167044-plate-number-626-annie-g-galloping). [Dario's Horse](https://github.com/scottstts/darios-horse) was a useful example of comparing projected anatomy with historical sequences. The joint code and the retargeting here are specific to animaJS.
+
+### Cattle
+
+[M. Tijssen et al., 2021, Fig. 7 and supplementary measurements](https://doi.org/10.1371/journal.pone.0253479), [CC BY](https://creativecommons.org/licenses/by/4.0/). The study used inertial sensors on 17 clinically sound cows. The front and rear cannon curves were read from the plotted medians, averaged between sides, converted to milliradians and resampled at 5% intervals. Their angular reference is midstance. The dairy walk uses a 1.305 s cycle with about 68% front and 63% hind support. The pelvis rises while the withers descend. [Higaki et al.](https://doi.org/10.3168/jds.2024-25545) and their [side-view supplement](https://osf.io/u3jrz/) informed the swing shape. Those arcs are reconstructed in ground coordinates.
+
+### Cats and dogs
+
+During grooming a cat carries its weight on three paws. The moving limb uses its own shoulder, upper-arm, forearm and wrist lengths. The head follows the back of the raised paw through three strokes and a pause. This keeps the elbow below the shoulder even on the short-faced Persian. The [Siamese](https://maxliebscher.github.io/animaJS/?species=siamese-cat&activity=groom&sculpt=1), [Norwegian Forest Cat](https://maxliebscher.github.io/animaJS/?species=norwegian-forest-cat&activity=groom&sculpt=1) and [Persian](https://maxliebscher.github.io/animaJS/?species=persian-cat&activity=groom&sculpt=1) use the same constraint with their own proportions.
+
+- [Brown, Bertocci and Cheffer, 2018, Fig. 6](https://doi.org/10.1371/journal.pone.0197837.g006), [article and methods](https://doi.org/10.1371/journal.pone.0197837). A representative optical recording informed the feline hindlimb fit. The plotted hip, stifle and hock angles were digitised and resampled. The [compact angle tracks](../src/stride-tracks.js) guide a three-link reconstruction. The support constraint and the animal's actual segment lengths determine the final angles. [Rahmati et al.](https://doi.org/10.1113/JP287448) provided an independent magnitude check. No trials from that dataset are distributed.
+- Eadweard Muybridge's [cat walking](https://www.nga.gov/artworks/220470-plate-number-716-cat-walking-change-galloping), [cat galloping](https://www.nga.gov/artworks/220472-plate-number-720-cat-galloping), [dog walking](https://commons.wikimedia.org/wiki/File:Animal_locomotion._Plate_704_(Boston_Public_Library).jpg), [trotting](https://commons.wikimedia.org/wiki/File:Dog_Smith_trotting_(rbm-QP301M8-1887-706).jpg) and [galloping](https://www.nga.gov/artworks/167096-plate-number-707-dread-galloping) plates informed the swing and back guides. The curves are smoothed, normalised and corrected to meet stationary contact endpoints. A shoulder cap carries part of the slide over the ribs.
+- Viewing references included a [trotting cat](https://www.youtube.com/watch?v=HZB8OlmaNcc&t=254s), [German shepherds](https://www.youtube.com/watch?v=Dj9y8K_l6SI&t=20s), a [horse changing gait](https://www.youtube.com/watch?v=3wbJZ_kVhww&t=39s) and a [jumping rabbit](https://www.youtube.com/watch?v=f5jwKDC3Y0U&t=2s). These helped with qualitative checks such as tail carriage and the difference between canter and gallop. No frames are included.
+
+### Mice, rabbits and young animals
+
+- [Ignatowska-Jankowska et al., eNeuro, 2025](https://doi.org/10.1523/ENEURO.0045-25.2025), [OIST example data](https://github.com/nRIM-OIST/Marker-based-Mouse-MoCap-eNeuro-2025/tree/main/EXAMPLE%20DATA), [archived source](https://doi.org/10.5281/zenodo.15493339), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A 300 Hz marker trial at 20 m/min supplied the small-mammal timing and ankle range check. After filtering, 30 left and 49 right cycles gave a period near 0.196 s. A compact ankle rocker was fitted to the measured excursions. Transferring this observation to a field mouse or a shrew is an approximation.
+- [Hall, Stubbs, Anderson, Greenacre and Crouch, 2022](https://doi.org/10.7717/peerj.13611), [supplementary data](https://doi.org/10.7717/peerj.13611/supp-1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We averaged 49 stance observations with equal weight per rabbit and fitted a cubic to the foot angle during support. The animal rocks onto the toes before the foot leaves the surface. The airborne part of the bound is authored.
+- [Denham et al.](https://doi.org/10.1016/j.jevs.2011.08.005), [Gorissen et al.](https://doi.org/10.1111/evj.12649) and the [kitten locomotion study](https://doi.org/10.1111/j.1469-7998.1983.tb05100.x) informed the choice of juvenile timing and clearances. Foals, fawns and kittens use their own proportions. Growth scales change continuously, and the change to the adult rig accounts for the two models' different standing heights and lengths.
+
+## Limits and checks
+
+We evaluated animal landmarks with [RTMPose](https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose), relative depth with [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) and estimated trajectories from [Kirin](https://kirin-ani.github.io/). The visible limb can swap sides in a tracker when two feet cross. Relative depth does not supply calibrated distance. We used those estimates for review, kept the phase constraints explicit and excluded the networks and reference files from the runtime.
+
+Run `npm test` to check contacts on flat and curved paths, limb continuity, the range of key motions and texture ownership. The tests catch drift and discontinuities. Inspect the rendered silhouettes too, particularly during close passes, grooming and the transition between standing and feeding.
+
+The linked works retain their original terms. Where source measurements informed a fit, the changes are described above. No endorsement by the authors is implied.

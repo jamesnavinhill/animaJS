@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Group,Vector3} from 'three'
 import {animalSpecies,animalLibrary,animalPackFiles,disposeAnimalLibrary,regionalAnimalKeys,makeSurface} from '../src/index.js'
 import {animalActivity,habitatRules} from '../src/ecology.js'
-import {makeWildlifeLayer} from '../src/wildlife-motion.js'
+import {makeWildlifePose,makeWildlifeLayer} from '../src/wildlife-motion.js'
 import {createWildlife} from '../src/wildlife.js'
 import {setupFor} from '../example/encounters.js'
 
@@ -17,7 +17,7 @@ for(const pack of new Set(regionalAnimalKeys.map(k=>animalSpecies[k].pack))) {
 }
 after(()=>disposeAnimalLibrary(models))
 
-test('the 118 regional motion samplers can be driven by the same world interface with far assets only',()=>{
+test('the 210 regional motion samplers can be driven by the same world interface with far assets only',()=>{
   let count=0
   for(const key of regionalAnimalKeys) {
     const rule=habitatRules[key]
@@ -41,7 +41,32 @@ test('the 118 regional motion samplers can be driven by the same world interface
     assert.equal(parent.children.length,0)
     assert.throws(()=>layer.update(),/Disposed/)
   }
-  assert.equal(count,118)
+  assert.equal(count,210)
+})
+
+test('a waterline separates planted bank poses from swimming, floating and feeding',()=>{
+  for(const key of ['eurasian-beaver','coypu','muskrat','water-vole','otter']) {
+    const world=createWildlife({site:{biome:'river',nearWater:true},animals:[{key,restFor:4}]})
+    const actor=world.get(1),model=models.get(key)
+    const ground=makeSurface(),water=makeSurface({origin:new Vector3(0,1.3,0)})
+    const onLand=makeWildlifePose({world,actor,model,ground})
+    const inWater=makeWildlifePose({world,actor,model,ground,water})
+    for(const [state,mode] of [['rest','idle'],['feed','forage'],['freeze','alert']]) {
+      actor.state=state
+      const dry=onLand(1),wet=inWater(1)
+      assert.equal(dry.gait,key==='otter'&&state==='rest'?'rest':mode,key)
+      // A forager can rake with a forepaw while both hocks stay on land.
+      const paws=state==='feed'?dry.paws.slice(2):dry.paws
+      assert.ok(paws.every(p=>p.planted),key+' '+state)
+      assert.equal(wet.gait,mode,key)
+      assert.ok(wet.paws.every(p=>!p.planted),key)
+      assert.ok(wet.position.y>1&&wet.position.y<1.38,key)
+    }
+    actor.state='wander'
+    actor.vx=world.profiles[key].speed
+    assert.equal(onLand(2).gait,'walk',key)
+    assert.equal(inWater(2).gait,'swim',key)
+  }
 })
 
 test('interactions retain ground contact and attach a carried animal to the actual grip',()=>{
@@ -163,4 +188,75 @@ test('a frog completes its hop before extending the tongue, then retracts it aft
   assert.ok(lifted&&extended)
   assert.equal(layer.root.getObjectByName('Frog tongues').visible,false)
   layer.dispose()
+})
+
+test('foals, deer and kittens keep their facing and support through family turns',()=>{
+  const ground=makeSurface(),joint=new Vector3()
+  for(const name of ['stable','pasture','kittens','wolf','deer','boar']){
+    const world=createWildlife(setupFor(name)),layer=makeWildlifeLayer({parent:new Group(),world,ground,models})
+    const first=name==='wolf'?world.actors[2]:world.actors[0]
+    const x=first.x,z=first.z,c=Math.cos(first.heading),s=Math.sin(first.heading)
+    const previous=new Map(),residual=[]
+    for(let i=0;i<286;i++){
+      const d=6-5.85*Math.min(1,i/192)
+      world.step(1/60,{players:[{x:x+d*c,z:z+d*s}]})
+      layer.update()
+      for(const [id,pose] of layer.poses){
+        const actor=world.get(id),model=models.get(actor.key)
+        if(!pose.paws?.[0].bindToe||actor.captor!=null)continue
+        const H=-model.foot*pose.scale
+        const last=previous.get(id)
+        if(last&&last.i===i-1){
+          assert.ok(last.forward.dot(pose.forward)>.946,actor.key+' flips at '+i)
+          for(const [index,paw] of pose.paws.entries()){
+            const prev=last.feet[index]
+            if(!prev.down||!(paw.planted||paw.toeDown))continue
+            // Evaluate the terminal joint, including the actual blend.
+            joint.copy(paw.bindToe).applyMatrix4(pose.skin[21+4*index])
+            joint.x*=pose.aspect??1
+            joint.multiplyScalar(pose.scale)
+            const real=pose.position.clone().addScaledVector(pose.forward,joint.x)
+              .addScaledVector(pose.up,joint.y).addScaledVector(pose.across,joint.z)
+            assert.ok(real.distanceTo(paw.toe)<H*.0001,actor.key+' toe differs from skin')
+            residual.push(real.distanceTo(prev.toe)/H)
+          }
+        }
+        previous.set(id,{i,forward:pose.forward.clone(),feet:pose.paws.map(p=>({down:p.planted||p.toeDown,toe:p.toe.clone()}))})
+        const parent=actor.leader!=null&&layer.poses.get(actor.leader)
+        if(parent){
+          const q=world.get(actor.leader),p=world.profiles[actor.key],adult=world.profiles[q.key]
+          const room=(p.clearance*actor.rigLength+adult.clearance*q.rigLength)*.395
+          assert.ok(Math.hypot(parent.position.x-pose.position.x,parent.position.z-pose.position.z)>room,actor.key+' crossed parent at '+i)
+        }
+      }
+    }
+    residual.sort((a,b)=>a-b)
+    const p99=residual[Math.floor(.99*residual.length)]
+    assert.ok(residual.length>60&&p99<.044,name+' 99th percentile toe displacement '+p99)
+    layer.dispose()
+  }
+})
+
+test('maturing changes the rig without teleporting the animal or losing the ground',()=>{
+  for(const key of ['roe-fawn','red-deer-calf','foal','calf','lamb','goat-kid','piglet','boar-piglet',
+    'kitten','persian-kitten','norwegian-forest-kitten','siamese-kitten']){
+    const rule=habitatRules[key]
+    const world=createWildlife({site:{biome:rule.biomes[0],hour:14,month:7},
+      animals:[{key,x:0,z:0,heading:0,age:.9999,sex:'f',restFor:1}]})
+    const a=world.actors[0],ground=makeSurface({height:(x,z)=>.054*x+.043*z})
+    const layer=makeWildlifeLayer({parent:new Group(),world,ground,models})
+    layer.update()
+    const old=layer.poses.get(a.id),before=old.position.clone(),height=-models.get(key).foot*old.scale
+    world.step(1/30)
+    layer.update()
+    const next=layer.poses.get(a.id)
+    assert.equal(a.grewFrom,key)
+    assert.notEqual(a.key,key)
+    assert.ok(Math.abs(-models.get(a.key).foot*next.scale-height)<height*.025,key+' hip height')
+    assert.ok(before.distanceTo(next.position)<height*.116,key+' moved at maturity')
+    for(const pose of [old,next])for(const pad of pose.paws)if(pad.toeDown||pad.planted){
+      assert.ok(Math.abs(pad.toe.y-.054*pad.toe.x-.043*pad.toe.z)<height*.008,key+' lost ground')
+    }
+    layer.dispose()
+  }
 })

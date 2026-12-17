@@ -16,6 +16,8 @@ export type HabitatLayer = 'ground' | 'grass' | 'shrubs' | 'wood' | 'soil' | 'li
   'canopy' | 'flowers' | 'buildings' | 'water' | 'shore' | 'air'
 export interface HabitatSite {
   biome: Biome
+  /** Species range filter. Europe is used when omitted. */
+  range?: 'europe' | 'central'
   /** Decimal local hour in [0,24). */
   hour?: number
   season?: 'spring' | 'summer' | 'autumn' | 'winter'

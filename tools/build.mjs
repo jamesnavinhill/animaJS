@@ -27,10 +27,11 @@ const inliner = {
       if (basename(path) === 'scene.js') {
         contents = contents.replace('const embeddedPacks = null', 'const embeddedPacks = __ANIMA_PACKS__')
           .replace("new URL('../assets/' + name, import.meta.url)", 'null')
+          .replace("new URL('../extras/sculpts/', import.meta.url)", 'null')
       } else for (const [file, url] of urls) {
         contents = contents.replaceAll("new URL('../assets/" + file + "', import.meta.url)", () => JSON.stringify(url))
       }
-      if (contents.includes('../assets/')) throw new Error('Unresolved asset in ' + basename(path))
+      if (contents.includes('../assets/') || contents.includes('../extras/')) throw new Error('Unresolved asset in ' + basename(path))
       return { contents, loader: 'js' }
     })
   },

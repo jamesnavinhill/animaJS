@@ -66,8 +66,14 @@ function merge(joint) {
 
 async function makeScene(entry,far) {
   const {key,kind,motion,pack}=entry
-  const build=kind==='bird'?(await import('./birds.mjs')).buildBird:
-    pack==='carnivores'?(await import('./carnivores.mjs')).buildCarnivore:
+  const build=pack==='poultry'?(await import('./poultry.mjs')).buildPoultry:
+    kind==='bird'?(await import('./birds.mjs')).buildBird:
+    motion==='hoof'?(await import('./ungulates.mjs')).buildUngulate:
+    pack==='mustelids'?(await import('./mustelids.mjs')).buildMustelid:
+    motion==='stride'?(await import('./carnivores.mjs')).buildCarnivore:
+    pack==='farmyard'?(await import('./woodland.mjs')).buildWoodland:
+    pack==='riverbank'||pack==='burrows'&&motion==='amble'?(await import('./riverbank.mjs')).buildBankMammal:
+    pack==='burrows'?(await import('./woodland.mjs')).buildWoodland:
     pack==='gastropods'?(await import('./gastropods.mjs')).buildGastropod:
     pack==='twilight'?(await import('./twilight.mjs')).buildTwilight:
     pack==='freshwater'?(await import('./freshwater.mjs')).buildFreshwater:

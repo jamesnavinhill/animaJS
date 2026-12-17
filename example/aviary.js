@@ -76,7 +76,16 @@ export function aviary(plot,scale) {
 
 export function birdFlight(model,site,activity) {
   const flock=activity==='flock'
-  const samplers=Array.from({length:flock?18:1},(_,i)=>makeBird({model,
+  // Match the endpoints, heading and speed at both ends of a flush.
+  // Keep the wings moving over a patch several spans across.
+  const orbit=site.glade&&(activity==='flush'||activity==='flight'||flock)
+  const period=activity==='flush'?14.15:16
+  const path=orbit?(t,out)=>{
+    const a=4*Math.PI*t/period
+    const radius=site.scale*(flock?1.57:3.021)
+    return out.set(radius*Math.sin(a),-radius*Math.cos(a))
+  }:undefined
+  const samplers=Array.from({length:flock?18:1},(_,i)=>makeBird({model,path,
     activity:flock?'flight':activity,phase:i*2.39996323,
     ground:activity==='flight'||flock?site.air:site.ground,water:site.water,perch:()=>site.socket}))
   const poses=[], span=model.span

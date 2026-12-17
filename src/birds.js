@@ -2,8 +2,13 @@ import { Matrix4, Vector2, Vector3 } from 'three'
 import { animalSpecies } from './animals.js'
 import { makeFrame, orient, offset, smooth, TAU } from './frame.js'
 import { makeBirdSupport } from './bird-support.js'
+import { gamebirdKeys, yardSwimmers, makeGamebird } from './gamebirds.js'
 
-export function makeBird({model,ground,water,bed,perch,path,phase=0,activity,wingControl}) {
+export function makeBird(options={}) {
+  const {model,ground,water,bed,perch,path,phase=0,wingControl}=options
+  let {activity}=options
+  if(gamebirdKeys.has(model?.key)||yardSwimmers.has(model?.key)&&['ground','walk','alert','forage'].includes(activity))
+    return makeGamebird(options)
   const entry=animalSpecies[model.key], profile=entry.profile
   activity=activity??entry.activity
   const flight=activity==='flight', branch=activity==='perch', swim=activity==='swim', wade=activity==='wade'

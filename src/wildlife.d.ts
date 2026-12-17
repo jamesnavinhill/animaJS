@@ -7,7 +7,7 @@ export type WildlifeEscape = 'hide' | 'flush' | 'freeze' | 'withdraw' | 'burrow'
 export type WildlifeAttackStyle = 'bite' | 'peck' | 'dive' | 'pounce' | 'tongue' | 'snap' | 'snatch' | 'dabble'
 export type WildlifeEventType =
   | 'arrive' | 'birth' | 'depart' | 'starve' | 'pair' | 'nest' | 'alarm' | 'return'
-  | 'emerge' | 'feed' | 'spot' | 'strike' | 'catch' | 'miss' | 'eat'
+  | 'emerge' | 'feed' | 'spot' | 'strike' | 'catch' | 'miss' | 'eat' | 'mature'
 
 /** Behaviour and habitat parameters for one species in the regional simulator. */
 export interface WildlifeProfile<K extends WildlifeSpeciesKey = WildlifeSpeciesKey> {
@@ -33,6 +33,14 @@ export interface WildlifeProfile<K extends WildlifeSpeciesKey = WildlifeSpeciesK
   readonly climb?: boolean
   readonly escape?: WildlifeEscape
   readonly attack?: WildlifeAttackStyle
+  readonly clearance?: number
+  readonly family?: WildlifeSpeciesKey
+  readonly sex?: 'm' | 'f'
+  readonly juvenile?: boolean
+  readonly mother?: WildlifeSpeciesKey
+  readonly adultMale?: WildlifeSpeciesKey
+  readonly adultFemale?: WildlifeSpeciesKey
+  readonly young?: WildlifeSpeciesKey
   readonly stealth?: number
   readonly social?: number
   readonly bask?: boolean
@@ -97,6 +105,8 @@ export interface WildlifeSpawnOptions<K extends WildlifeSpeciesKey = WildlifeSpe
   restFor?: number
   /** Seconds of free movement before the first prey search. */
   readyIn?: number
+  /** Optional social leader used to keep a young animal with its parent. */
+  leader?: WildlifeId
 }
 
 export interface WildlifeAttack {
@@ -154,11 +164,15 @@ export interface WildlifeActor<K extends WildlifeSpeciesKey = WildlifeSpeciesKey
   key: K
   y: number
   heading: number
+  /** Velocity of the body's heading, in radians per second. */
+  turnRate: number
   hunger: number
   energy: number
   age: number
   sex: 'f' | 'm'
   home: WildlifeId | null
+  /** Current leader, when this actor follows another individual. */
+  leader?: WildlifeId
   phase: number
   index: number
   vx: number
@@ -201,11 +215,20 @@ export interface WildlifeActor<K extends WildlifeSpeciesKey = WildlifeSpeciesKey
   wake: boolean
   moving: number
   distance: number
+  /** Continuous locomotion cycles, integrated from travel in metres. */
+  stridePhase: number
   wing: number
   bank: number
   pitch: number
   alert: number
+  /** Normalized life stage from 0.54 at birth to 1 at maturity. */
   scale: number
+  /** Multiplier on the current rig's height and width. */
+  rigScale: number
+  /** Multiplier on its fore-aft length and stride. */
+  rigLength: number
+  /** Juvenile key retained while a newly mature animal fills out. */
+  grewFrom: WildlifeSpeciesKey | null
   active: boolean
   reason: string | null
   removed: boolean
@@ -305,9 +328,9 @@ export interface WildlifeWorld {
   getPatch(id: WildlifeId): WildlifePatch | undefined
   interpolate(
     id: WildlifeId,
-    out?: { x?: number; y?: number; z?: number; heading?: number; distance?: number },
+    out?: { x?: number; y?: number; z?: number; heading?: number; distance?: number; stridePhase?: number },
     seconds?: number,
-  ): { x: number; y: number; z: number; heading: number; distance: number } | undefined
+  ): { x: number; y: number; z: number; heading: number; distance: number; stridePhase: number } | undefined
   count(key: WildlifeSpeciesKey): number
   drainEvents(): WildlifeEvent[]
 }

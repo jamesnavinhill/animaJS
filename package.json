@@ -1,6 +1,6 @@
 {
   "name": "animajs",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Animated animals and optional wildlife simulation for Three.js, WebGL 2 and WebGPU.",
   "type": "module",
   "license": "MIT",

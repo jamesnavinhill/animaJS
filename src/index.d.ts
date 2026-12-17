@@ -211,8 +211,10 @@ export interface InsectPose {
   stride?: number
   bank?: number
   pitch?: number
-  /** Positive uniform scale used by animal and skinned groups. */
+  /** Positive scale used by animal and skinned groups. */
   scale?: number
+  /** Optional additional longitudinal scale for a growing animal. */
+  aspect?: number
   /** Direct bind-to-pose joint transforms for a skinned model. */
   skin?: Matrix4[]
   contact?: Vector3 | null
@@ -636,17 +638,33 @@ export const animalPacks: Readonly<typeof insectPacks & {
   raptors: 'Raptors & owls'
   riverside: 'River birds'
   waterbirds: 'Swimming birds'
-  twilight: 'Midges & bat'
+  twilight: 'Twilight flight'
   freshwater: 'Freshwater fish'
   gastropods: 'Snails & slugs'
   carnivores: 'Cat & fox'
   woodlandEdge: 'Woodland mammals'
   reptiles: 'Lizards & snakes'
+  deer: 'Deer & fawns'
+  boars: 'Wild boar family'
+  highlands: 'Mountains & northern forests'
+  mustelids: 'Badger, otter & martens'
+  predators: 'Forest carnivores'
+  burrows: 'Hares & burrowers'
+  riverbank: 'River mammals'
+  gamebirds: 'Pheasants & grouse'
+  equines: 'Horses & donkey'
+  cattle: 'Cattle & buffalo'
+  flock: 'Sheep, goats & camelids'
+  farmyard: 'Pigs & rabbits'
+  companions: 'Dogs & kitten'
+  cats: 'Pedigree cats'
+  poultry: 'Chickens & farm birds'
 }>
 
 export type AnimalPackKey = keyof typeof animalPacks
 
 type BirdPackSpecies = {
+  poultry: 'rooster' | 'hen' | 'chick' | 'turkey' | 'guinea-fowl' | 'domestic-duck' | 'domestic-goose'
   hedges: 'robin' | 'blackbird' | 'blue-tit' | 'great-tit' | 'house-sparrow' | 'wren' | 'goldfinch' | 'chaffinch'
   farmland: 'yellowhammer' | 'skylark' | 'white-wagtail' | 'starling' | 'linnet' | 'tree-sparrow' | 'barn-swallow' | 'pheasant'
   treetops: 'great-spotted-woodpecker' | 'green-woodpecker' | 'jay' | 'nuthatch' | 'song-thrush' | 'wood-pigeon' | 'bullfinch' | 'cuckoo'
@@ -654,6 +672,7 @@ type BirdPackSpecies = {
   raptors: 'buzzard' | 'red-kite' | 'kestrel' | 'peregrine' | 'sparrowhawk' | 'tawny-owl' | 'barn-owl' | 'eagle-owl'
   riverside: 'white-stork' | 'crane' | 'grey-heron' | 'great-egret' | 'kingfisher' | 'black-headed-gull' | 'common-tern' | 'cormorant'
   waterbirds: 'mallard' | 'mute-swan' | 'greylag-goose' | 'canada-goose' | 'coot' | 'moorhen' | 'great-crested-grebe' | 'tufted-duck'
+  gamebirds: 'pheasant-hen' | 'grey-partridge' | 'common-quail' | 'capercaillie' | 'black-grouse' | 'hazel-grouse' | 'rock-ptarmigan'
 }
 
 export type BirdPackKey = keyof BirdPackSpecies
@@ -663,13 +682,19 @@ export type BirdPackFor<K extends BirdSpeciesKey> = {
 }[BirdPackKey]
 
 export type BirdHabitatFor<K extends BirdSpeciesKey> =
-  K extends BirdPackSpecies['waterbirds'] ? 'swim'
+  K extends BirdPackSpecies['waterbirds'] | 'domestic-duck' | 'domestic-goose' ? 'swim'
+    : K extends BirdPackSpecies['poultry'] ? 'ground'
     : K extends 'white-stork' | 'crane' | 'grey-heron' | 'great-egret' ? 'wade'
-      : K extends 'pheasant' | 'skylark' | 'white-wagtail' | 'wood-pigeon' | 'black-headed-gull' ? 'ground'
+      : K extends BirdPackSpecies['gamebirds'] | 'pheasant' | 'skylark' | 'white-wagtail' | 'wood-pigeon' | 'black-headed-gull' ? 'ground'
         : K extends 'feral-pigeon' | 'carrion-crow' | 'jackdaw' | 'black-redstart' ? 'ground'
           : 'perch'
 
-export type BirdActivityFor<K extends BirdSpeciesKey> = 'flight' | BirdHabitatFor<K>
+export type BirdGamebirdActivity = 'ground' | 'walk' | 'forage' | 'alert' | 'flush' | 'flight'
+export type BirdActivityFor<K extends BirdSpeciesKey> =
+  K extends BirdPackSpecies['gamebirds'] | 'pheasant' | 'rooster' | 'hen' | 'turkey' | 'guinea-fowl' ? BirdGamebirdActivity
+    : K extends 'chick' ? 'walk' | 'alert' | 'forage' | 'ground'
+    : K extends 'domestic-duck' | 'domestic-goose' ? 'ground' | 'walk' | 'forage' | 'alert' | 'swim' | 'flight'
+    : 'flight' | BirdHabitatFor<K>
 
 export type BirdDefaultActivityFor<K extends BirdSpeciesKey> =
   K extends 'buzzard' | 'red-kite' | 'kestrel' | 'peregrine' | 'sparrowhawk'
@@ -692,12 +717,14 @@ export type BirdSpeciesIdentity<K extends BirdSpeciesKey = BirdSpeciesKey> = K e
 export type AnimalKind =
   | 'bird' | 'insect' | 'mammal' | 'annelid' | 'amphibian' | 'reptile' | 'mollusc' | 'fish'
 export type AnimalSpeciesMotion = InsectSpeciesMotion
-  | 'bird' | 'glimmer' | 'burrow' | 'dig' | 'creep' | 'hop' | 'crawl'
+  | 'bird' | 'glimmer' | 'signal' | 'burrow' | 'dig' | 'creep' | 'hop' | 'crawl'
   | 'stride' | 'bound' | 'amble' | 'scuttle' | 'slither' | 'glide' | 'swarm' | 'hawking' | 'school'
+  | 'hoof' | 'prowl' | 'paddle'
 export type BirdHabitat = 'swim' | 'ground' | 'perch' | 'wade'
-export type BirdActivity = BirdHabitat | 'flight'
+export type BirdActivity = BirdHabitat | 'flight' | Exclude<BirdGamebirdActivity, 'ground' | 'flight'>
 export type BirdProfile =
   | 'round' | 'thrush' | 'finch' | 'wren' | 'lark' | 'wagtail' | 'starling' | 'swallow' | 'pheasant'
+  | 'gamebird' | 'poultry'
   | 'woodpecker' | 'jay' | 'nuthatch' | 'pigeon' | 'cuckoo' | 'dove' | 'martin' | 'swift' | 'magpie'
   | 'crow' | 'soar' | 'kite' | 'falcon' | 'hawk' | 'owl' | 'stork' | 'crane' | 'heron'
   | 'kingfisher' | 'gull' | 'tern' | 'cormorant' | 'duck' | 'swan' | 'goose' | 'rail' | 'grebe'
@@ -716,6 +743,7 @@ export type RegionalAnimalIdentity =
   | { key: 'alpine-salamander'; pack: 'amphibians'; kind: 'amphibian'; motion: 'crawl' }
   | { key: 'common-mosquito'; pack: 'twilight'; kind: 'insect'; motion: 'swarm' }
   | { key: 'common-midge'; pack: 'twilight'; kind: 'insect'; motion: 'swarm' }
+  | { key: 'lesser-glow-worm'; pack: 'twilight'; kind: 'insect'; motion: 'signal' }
   | { key: 'common-pipistrelle'; pack: 'twilight'; kind: 'mammal'; motion: 'hawking' }
   | { key: 'roach'; pack: 'freshwater'; kind: 'fish'; motion: 'school' }
   | { key: 'stickleback'; pack: 'freshwater'; kind: 'fish'; motion: 'school' }
@@ -728,12 +756,89 @@ export type RegionalAnimalIdentity =
   | { key: 'brown-hare'; pack: 'woodlandEdge'; kind: 'mammal'; motion: 'bound' }
   | { key: 'wild-rabbit'; pack: 'woodlandEdge'; kind: 'mammal'; motion: 'bound' }
   | { key: 'wood-mouse'; pack: 'mammals'; kind: 'mammal'; motion: 'creep' }
+  | { key: 'red-deer'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'red-hind'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'red-deer-calf'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'roe-deer'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'roe-doe'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'roe-fawn'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'fallow-deer'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'fallow-doe'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'sika-deer'; pack: 'deer'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'wild-boar'; pack: 'boars'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'wild-sow'; pack: 'boars'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'boar-piglet'; pack: 'boars'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'chamois'; pack: 'highlands'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'alpine-ibex'; pack: 'highlands'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'mouflon'; pack: 'highlands'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'european-bison'; pack: 'highlands'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'eurasian-elk'; pack: 'highlands'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'reindeer'; pack: 'highlands'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'badger'; pack: 'mustelids'; kind: 'mammal'; motion: 'prowl' }
+  | { key: 'pine-marten'; pack: 'mustelids'; kind: 'mammal'; motion: 'prowl' }
+  | { key: 'stone-marten'; pack: 'mustelids'; kind: 'mammal'; motion: 'prowl' }
+  | { key: 'polecat'; pack: 'mustelids'; kind: 'mammal'; motion: 'prowl' }
+  | { key: 'stoat'; pack: 'mustelids'; kind: 'mammal'; motion: 'prowl' }
+  | { key: 'least-weasel'; pack: 'mustelids'; kind: 'mammal'; motion: 'prowl' }
+  | { key: 'otter'; pack: 'mustelids'; kind: 'mammal'; motion: 'prowl' }
+  | { key: 'wolf'; pack: 'predators'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'lynx'; pack: 'predators'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'wildcat'; pack: 'predators'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'brown-bear'; pack: 'predators'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'raccoon'; pack: 'predators'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'raccoon-dog'; pack: 'predators'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'golden-jackal'; pack: 'predators'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'leveret'; pack: 'burrows'; kind: 'mammal'; motion: 'bound' }
+  | { key: 'rabbit-kit'; pack: 'burrows'; kind: 'mammal'; motion: 'bound' }
+  | { key: 'mountain-hare'; pack: 'burrows'; kind: 'mammal'; motion: 'bound' }
+  | { key: 'alpine-marmot'; pack: 'burrows'; kind: 'mammal'; motion: 'amble' }
+  | { key: 'european-hamster'; pack: 'burrows'; kind: 'mammal'; motion: 'amble' }
+  | { key: 'european-ground-squirrel'; pack: 'burrows'; kind: 'mammal'; motion: 'amble' }
+  | { key: 'eurasian-beaver'; pack: 'riverbank'; kind: 'mammal'; motion: 'paddle' }
+  | { key: 'coypu'; pack: 'riverbank'; kind: 'mammal'; motion: 'paddle' }
+  | { key: 'muskrat'; pack: 'riverbank'; kind: 'mammal'; motion: 'paddle' }
+  | { key: 'water-vole'; pack: 'riverbank'; kind: 'mammal'; motion: 'paddle' }
   | { key: 'sand-lizard'; pack: 'reptiles'; kind: 'reptile'; motion: 'scuttle' }
   | { key: 'wall-lizard'; pack: 'reptiles'; kind: 'reptile'; motion: 'scuttle' }
   | { key: 'slow-worm'; pack: 'reptiles'; kind: 'reptile'; motion: 'slither' }
   | { key: 'grass-snake'; pack: 'reptiles'; kind: 'reptile'; motion: 'slither' }
   | { key: 'smooth-snake'; pack: 'reptiles'; kind: 'reptile'; motion: 'slither' }
   | { key: 'adder'; pack: 'reptiles'; kind: 'reptile'; motion: 'slither' }
+  | { key: 'horse'; pack: 'equines'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'grey-horse'; pack: 'equines'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'draft-horse'; pack: 'equines'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'pony'; pack: 'equines'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'foal'; pack: 'equines'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'donkey'; pack: 'equines'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'cow'; pack: 'cattle'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'simmental-cow'; pack: 'cattle'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'highland-cow'; pack: 'cattle'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'bull'; pack: 'cattle'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'calf'; pack: 'cattle'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'water-buffalo'; pack: 'cattle'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'sheep'; pack: 'flock'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'ram'; pack: 'flock'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'lamb'; pack: 'flock'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'goat'; pack: 'flock'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'billy-goat'; pack: 'flock'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'goat-kid'; pack: 'flock'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'alpaca'; pack: 'flock'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'llama'; pack: 'flock'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'pig'; pack: 'farmyard'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'saddleback-pig'; pack: 'farmyard'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'piglet'; pack: 'farmyard'; kind: 'mammal'; motion: 'hoof' }
+  | { key: 'domestic-rabbit'; pack: 'farmyard'; kind: 'mammal'; motion: 'bound' }
+  | { key: 'lop-rabbit'; pack: 'farmyard'; kind: 'mammal'; motion: 'bound' }
+  | { key: 'border-collie'; pack: 'companions'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'shepherd-dog'; pack: 'companions'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'dachshund'; pack: 'companions'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'kitten'; pack: 'companions'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'persian-cat'; pack: 'cats'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'persian-kitten'; pack: 'cats'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'norwegian-forest-cat'; pack: 'cats'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'norwegian-forest-kitten'; pack: 'cats'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'siamese-cat'; pack: 'cats'; kind: 'mammal'; motion: 'stride' }
+  | { key: 'siamese-kitten'; pack: 'cats'; kind: 'mammal'; motion: 'stride' }
 
 export type AnimalSpeciesIdentity =
   | (InsectSpeciesIdentity & { kind: 'insect' })
@@ -786,7 +891,7 @@ export interface AnimalModelPart extends InsectModelPart {
 export type AnimalModelAnchors<K extends AnimalSpeciesKey> = K extends InsectSpeciesKey
   | 'glow-worm' | 'earthworm' | 'european-mole' | 'edible-dormouse' | 'common-vole' | 'common-shrew'
   | 'common-frog' | 'tree-frog' | 'marsh-frog' | 'fire-salamander' | 'alpine-salamander'
-  | 'common-mosquito' | 'common-midge' | 'wood-mouse'
+  | 'common-mosquito' | 'common-midge' | 'lesser-glow-worm' | 'wood-mouse'
   ? Partial<Record<string, Vec3Tuple>> | null
   : Record<string, unknown> | null
 
@@ -827,6 +932,11 @@ export interface AnimalPose extends InsectPose {
   wingRoll?: number
   /** Articulated mammal contact pads where the rig exposes them. */
   paws?: AnimalPawPose[]
+  /** Whether a bank animal is floating on its water chart. */
+  afloat?: boolean
+  /** Gamebird contact flags and intended vertical clearance in metres. */
+  support?: readonly boolean[]
+  footLift?: readonly number[]
   /** Reach point used for feeding, strikes, and carried prey. */
   grip?: Vector3
   breath?: number
@@ -836,6 +946,12 @@ export interface AnimalPose extends InsectPose {
 export interface AnimalPawPose {
   position: Vector3
   planted: boolean
+  /** Surface normal at the paw or hoof contact. Not all rigs expose it. */
+  up?: Vector3
+  /** Projected toe tip on tracked hooves and paws. */
+  toe?: Vector3
+  /** Whether the toe tip touches the surface, even with the heel raised. */
+  toeDown?: boolean
 }
 
 export interface AnimalMotionBaseOptions {
@@ -846,29 +962,80 @@ export interface AnimalMotionBaseOptions {
   home?: InsectFrame
   flower?: InsectPoseProvider
   perchSurface?: Pick<InsectSurface, 'sample'>
+  /** Close the mustelid preview path after this interval. Omit for a meandering route. */
+  loopSeconds?: number
   /** Write chart positions for birds in flight or small mammals. */
   path?: (seconds: number, out: Vector2) => Vector2 | void
 }
 
 export type CarnivoreGait = 'walk' | 'stalk' | 'trot' | 'run' | 'jump' | 'sit' | 'groom' | 'sleep' | 'idle'
+export type CarnivoreActivityFor<K extends AnimalSpeciesKey> = CarnivoreGait
+  | (K extends 'border-collie' | 'shepherd-dog' | 'dachshund' | 'wolf' ? 'pant' : never)
+  | (K extends 'brown-bear' ? 'rear' : never)
+export type HoofActivity = 'walk' | 'trot' | 'gallop' | 'jump' | 'alert' | 'idle' | 'graze' | 'rest'
+export type HoofActivityFor<K extends AnimalSpeciesKey> = HoofActivity
+  | (K extends 'horse' | 'grey-horse' | 'draft-horse' | 'pony' | 'foal' | 'donkey' ? 'canter' : never)
+  | (K extends 'wild-boar' | 'wild-sow' | 'boar-piglet' | 'pig' | 'saddleback-pig' | 'piglet' ? 'root' : never)
+  | (K extends 'fallow-deer' | 'fallow-doe' ? 'pronk' : never)
+  | (K extends 'red-deer' ? 'roar' : never)
+export type ProwlActivity = 'walk' | 'trot' | 'run' | 'bound' | 'forage' | 'alert' | 'idle' | 'rest'
+export type ProwlActivityFor<K extends AnimalSpeciesKey> = ProwlActivity | (K extends 'otter' ? 'swim' : never)
+export type WoodlandBoundActivity = 'idle' | 'alert' | 'forage' | 'bound' | 'run'
+export type HedgehogActivity = 'walk' | 'forage' | 'idle' | 'curl'
+export type BurrowAmbleActivity = 'walk' | 'forage' | 'alert' | 'run' | 'idle'
+export type PaddleActivity = 'walk' | 'swim' | 'forage' | 'idle' | 'alert'
+export type AnimalMotionActivityFor<K extends AnimalSpeciesKey> = K extends AnimalSpeciesKey
+  ? K extends BirdSpeciesKey ? BirdActivityFor<K>
+    : AnimalSpeciesMotionFor<K> extends 'stride' ? CarnivoreActivityFor<K>
+      : AnimalSpeciesMotionFor<K> extends 'hoof' ? HoofActivityFor<K>
+        : AnimalSpeciesMotionFor<K> extends 'prowl' ? ProwlActivityFor<K>
+          : AnimalSpeciesMotionFor<K> extends 'bound' ? WoodlandBoundActivity
+            : AnimalSpeciesMotionFor<K> extends 'dig' ? BurrowAmbleActivity | 'dig'
+              : AnimalSpeciesMotionFor<K> extends 'creep' ? BurrowAmbleActivity
+              : AnimalSpeciesMotionFor<K> extends 'amble' ? K extends 'hedgehog' ? HedgehogActivity : BurrowAmbleActivity
+              : AnimalSpeciesMotionFor<K> extends 'paddle' ? PaddleActivity
+                : never
+  : never
 export type AnimalSeason = 'spring' | 'summer' | 'autumn' | 'winter'
 export type AnimalWeather = 'sun' | 'cloud' | 'rain'
 
+export interface BirdWingControl {
+  glide?: number
+  lift?: number
+  nod?: number
+  power?: number
+  stroke?: number
+  /** Flush extension from folded (0) to fully open (1). */
+  flush?: number
+  /** Optional start time and approach blend for a ground flush. */
+  flushStart?: number
+  approach?: number
+}
+
 /** Seekable pose input shared by the public animal motion factories. */
-export interface AnimalMotionFrame extends InsectMotionFrame {
+export interface AnimalMotionFrame<K extends AnimalSpeciesKey = AnimalSpeciesKey> extends InsectMotionFrame {
   heading?: number
   bank?: number
   pitch?: number
   alarm?: number
   state?: string
   action?: string
-  gait?: CarnivoreGait
+  /** Optional gait/action override accepted by the selected model's motion. */
+  gait?: AnimalMotionActivityFor<K>
   jumpPhase?: number
   jumpSeconds?: number
   pathDistance?: number
+  /** Float while resting, watching or feeding in deep water. */
+  afloat?: boolean
   hopPhase?: number
+  /** Open the lesser glow-worm's wing covers and unfold its hindwings, from 0 to 1. */
+  wingOpen?: number
   /** Earthworm drape, from resting on the ground to hanging from a bill. */
   suspension?: number
+  /** Stride cycle count, including fractional cycles. */
+  stridePhase?: number
+  /** Time for one full cycle on a host path, in seconds. */
+  strideSeconds?: number
   strideWeight?: number
   lookYaw?: number
   lookDown?: number
@@ -876,7 +1043,15 @@ export interface AnimalMotionFrame extends InsectMotionFrame {
   season?: AnimalSeason
   weather?: AnimalWeather
   hour?: number
+  sunrise?: number
+  sunset?: number
+  artificialLight?: boolean
 }
+
+type NonBirdAnimalMotionOptions<K extends AnimalSpeciesKey> =
+  [AnimalMotionActivityFor<K>] extends [never]
+    ? { activity?: never }
+    : { activity?: AnimalMotionActivityFor<K> }
 
 export type AnimalMotionOptions<K extends AnimalSpeciesKey = AnimalSpeciesKey> = K extends AnimalSpeciesKey
   ? AnimalMotionBaseOptions & { model: AnimalModel<K> } & (
@@ -884,12 +1059,13 @@ export type AnimalMotionOptions<K extends AnimalSpeciesKey = AnimalSpeciesKey> =
         activity?: BirdActivityFor<K>
         /** Optional terrain beneath shallow water, in the same chart as water. */
         bed?: BirdHabitatFor<K> extends 'wade' ? InsectSurface : never
-      } : { activity?: never }
+        wingControl?: BirdWingControl
+      } : NonBirdAnimalMotionOptions<K>
     )
   : never
 
-export interface AnimalMotion {
-  (frame: AnimalMotionFrame): AnimalPose | null
+export interface AnimalMotion<K extends AnimalSpeciesKey = AnimalSpeciesKey> {
+  (frame: AnimalMotionFrame<K>): AnimalPose | null
 }
 
 export function animalLibrary(gltf: GLTF, distant?: GLTF | null): AnimalLibrary
@@ -901,4 +1077,4 @@ export interface AnimalGroupOptions {
 }
 export function makeAnimalGroup(parent: Object3D, model: AnimalModel, capacity: number, options?: AnimalGroupOptions): AnimalGroup
 export function makeAnimalView(options?: InsectViewOptions): AnimalView
-export function makeAnimalMotion<K extends AnimalSpeciesKey>(options: AnimalMotionOptions<K>): AnimalMotion
+export function makeAnimalMotion<K extends AnimalSpeciesKey>(options: AnimalMotionOptions<K>): AnimalMotion<K>

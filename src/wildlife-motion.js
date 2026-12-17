@@ -1,8 +1,12 @@
 import { CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
 import { animalSpecies } from './animals.js'
 import { makeAnimalMotion } from './animal-motion.js'
+import { gaitTransition } from './stride-blend.js'
 import { makeAnimalGroup } from './batching.js'
 import { makeBird } from './birds.js'
+import { suspendSmall } from './mammals.js'
+import { gamebirdKeys, gamebirdLaunchStroke } from './gamebirds.js'
+import { pivotRadius, strideLength, travelGait } from './wildlife-gaits.js'
 import { makeBirdSupport } from './bird-support.js'
 import { clamp, makeFrame, makeSurface, offset, orient, smooth, TAU } from './frame.js'
 
@@ -42,12 +46,45 @@ function extremity(model,part='head') {
 
 // Feed an independently steering animal into the same rigs used in the
 // specimen lab. The simulation owns the root. The sampler owns the joints.
+// Solve on a copy of the ground expressed in the current rig's metres.
+// Scaling only the root after solving makes foals float on a slope and
+// changes the reach of every leg whenever the body crouches.
+function fittedSurface(surface,a,frame) {
+  function local(out) {
+    out.sub(frame.position)
+    const forward=out.dot(frame.forward)
+    return out.multiplyScalar(1/a.rigScale)
+      .addScaledVector(frame.forward,forward*(1/a.rigLength-1/a.rigScale)).add(frame.position)
+  }
+  function lookup(x,z,t,out,sample) {
+    if(a.rigScale===1&&a.rigLength===1)
+      return sample?surface.sample(x,z,t,out):surface.point(x,z,t,out)
+    const dx=x-a.x,dz=z-a.z,c=cos(a.heading),s=sin(a.heading)
+    const d=(dx*c+dz*s)*(a.rigLength-a.rigScale)
+    const u=a.x+dx*a.rigScale+c*d,v=a.z+dz*a.rigScale+s*d
+    if(!sample)return local(surface.point(u,v,t,out))
+    surface.sample(u,v,t,out)
+    local(out.position)
+    return out
+  }
+  return {frame:surface.frame,center:surface.center,
+    point:(x,z,t,out)=>lookup(x,z,t,out,false),
+    sample:(x,z,t,out=makeFrame())=>lookup(x,z,t,out,true)}
+}
+function sizePoint(point,a,frame) {
+  point.sub(frame.position)
+  const along=point.dot(frame.forward)
+  return point.multiplyScalar(a.rigScale)
+    .addScaledVector(frame.forward,along*(a.rigLength-a.rigScale)).add(frame.position)
+}
+
 function birdRig(model,actor,site,frame,path,world) {
   const a=actor,entry=animalSpecies[a.key],p=world.profiles[a.key]
   const wingControl={glide:0,lift:0,nod:0,power:1,stroke:0}
   const cfg={model,ground:flat,water:flat,perch:()=>flat.frame,path,phase:a.phase,wingControl}
   const flight=makeBird({...cfg,activity:'flight'})
-  const rest=makeBird({...cfg,activity:entry.habitat})
+  const terrestrial=gamebirdKeys.has(a.key)
+  const rest=makeBird({...cfg,activity:entry.habitat,ground:terrestrial?site:flat})
   const hip=new Vector3().fromArray(model.anchors.feet)
   const foot=model.foot,armL=getPart(model,'armL'),armR=getPart(model,'armR')
   const wrists=[getPart(model,'handL').pivot.clone().sub(armL.pivot),
@@ -94,15 +131,34 @@ function birdRig(model,actor,site,frame,path,world) {
     wingControl.power=1+0.236*Number(exit)-0.57*nearFloor
     wingControl.lift=scrape+0.059*flare
     wingControl.nod=a.state==='sleep'?-0.51:a.state==='dive'?-0.25:a.state==='pursue'?-0.16:0
+    if(terrestrial){
+      const fleeing=a.state==='flush'&&a.key!=='chick'
+      wingControl.flush=fleeing&&open?1-smooth(.071,.469,age):0
+      if(fleeing)wingControl.stroke=gamebirdLaunchStroke(t,entry.beat,a.phase,a.since)
+      const moving=a.moving>.009
+      input.gait=peck||a.state==='feed'?'forage':moving?'walk':'alert'
+      input.peck=peck||(a.state==='feed'?Math.pow(max(0,sin(age*8.15)),2):0)
+      input.strideWeight=moving?1:0
+    }
     const pose=open?flight(input):rest(input)
+    if(terrestrial&&!open) {
+      // The ground sampler already placed its toes and bill on the local
+      // chart. Preserve its hip bob and neck solve in a living scene.
+      sizePoint(pose.position,a,frame).addScaledVector(base.up,a.y)
+      pose.scale=a.rigScale
+      pose.grip??=new Vector3()
+      beak.copy(tip).applyMatrix4(pose.transforms.head)
+      offset(pose.grip,pose,beak.x*a.rigLength,beak.y*a.rigScale,beak.z*a.rigScale)
+      return pose
+    }
     pose.flight=unfold
     pose.uv.set(a.x,a.z)
-    pose.scale=a.scale
+    pose.scale=a.rigScale
     pose.bank=a.bank*unfold*(1-nearFloor)
     const pitch=a.pitch*(1-flare)
     pose.pitch=open?pitch+(billHunter&&grip?-0.626:0.128)*flare:0
     pose.position.copy(base.position).addScaledVector(base.up,a.y+
-      (entry.habitat==='swim'&&!open?model.anchors.width[1]*0.26:-foot*a.scale))
+      (entry.habitat==='swim'&&!open?model.anchors.width[1]*0.26:-foot*a.rigScale))
     orient(pose,frame.up,frame.forward)
     const M=pose.transforms
     if(open&&unfold<0.999) {
@@ -133,13 +189,13 @@ function birdRig(model,actor,site,frame,path,world) {
         M.feet[j].makeRotationZ(ang).scale(sc.set(1,shape,1))
           .setPosition(hip.x,hip.y,(j?1:-1)*model.anchors.width[0]*(0.35-0.174*spread))
       }
-      if(!open&&legs&&a.y<0.01&&a.scale>0.99) legs(pose,t,base)
+      if(!open&&legs&&a.y<0.01&&a.rigScale>0.99) legs(pose,t,base)
     }
     if(!open&&M.mantle&&entry.habitat!=='swim') M.mantle.makeTranslation(getPart(model,'mantle').pivot)
     if(peck>0) {
       // Solve a two-link triangle from the hip through the head to the
       // target. The bill reaches the worm while both toes stay planted.
-      const dx=(strike?.reach??p.reach)/a.scale-hip.x,dy=foot-hip.y+0.002
+      const dx=(strike?.reach??p.reach)/a.rigScale-hip.x,dy=foot-hip.y+0.002
       const radius=clamp(hypot(dx,dy),abs(neckLength-billLength)+.0001,neckLength+billLength-.0001)
       const cosine=(radius*radius+neckLength**2-billLength**2)/(2*radius*neckLength)
       const tilt=Math.atan2(dy,dx)+Math.acos(clamp(cosine,-1,1))
@@ -161,7 +217,7 @@ function birdRig(model,actor,site,frame,path,world) {
     orient(basis,pose.up,pose.forward,pose.bank,pose.pitch)
     basis.position.copy(pose.position)
     pose.grip??=new Vector3()
-    offset(pose.grip,basis,beak.x*a.scale,beak.y*a.scale,beak.z*a.scale)
+    offset(pose.grip,basis,beak.x*a.rigLength,beak.y*a.rigScale,beak.z*a.rigScale)
     if(load>0) {
       const other=world.get(a.target??a.carry)
       const height=other?clamp(world.profiles[other.key].reach*.88,.012,.046):.004
@@ -179,9 +235,18 @@ function birdRig(model,actor,site,frame,path,world) {
 
 export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}) {
   if(!world?.profiles?.[model?.key]||actor?.key!==model.key) throw new TypeError('Expected a matching regional animal and actor')
-  const a=actor,key=a.key,entry=animalSpecies[key],p=world.profiles[key]
+  const key=actor.key,entry=animalSpecies[key],p=world.profiles[key]
+  // A sculpt may have a longer spine than the standard mesh. Match its
+  // proportions only around the change of model, including the stride and
+  // planted contact frame. Keep the simulation and its colliders unchanged.
+  const length=model.anchors?.maturityLength
+  const a=length>0&&(p.juvenile||actor.grewFrom)?Object.create(actor):actor
   const chart=p.water?water:ground
-  const native=['mammals','carnivores','woodlandEdge','reptiles','gastropods'].includes(entry.pack)
+  const {motion}=entry
+  const small=entry.pack==='mammals'
+  const tracked=small||['hoof','stride','prowl','amble','bound','paddle'].includes(motion)
+  const native=tracked||['reptiles','gastropods'].includes(entry.pack)
+  const aquatic=motion==='paddle'||key==='otter'
   const base=makeFrame(),frame=makeFrame(),axis=new Vector3()
   const mouth=new Vector3(),tip=entry.motion==='hop'?extremity(model):null
   let attack=null,now=0
@@ -193,13 +258,62 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       const transfer=clamp((t-attack.start-attack.windup)/attack.effort)
       return out.set(attack.x+(attack.tx-attack.x)*transfer,attack.z+(attack.tz-attack.z)*transfer)
     }
-    const dt=t-now
+    const dt=(t-now)/a.rigLength
+    if(tracked||gamebirdKeys.has(key)) {
+      // A collision can push the root sideways or briefly backwards. Its
+      // velocity alone must never flip the skeleton by half a turn.
+      const turn=clamp(a.turnRate*(t-now),-.817,.817),h=a.heading+.5*turn
+      const length=dt*hypot(a.vx,a.vz)*(1-turn*turn/24)
+      return out.set(a.x+length*cos(h),a.z+length*sin(h))
+    }
     return out.set(a.x+dt*a.vx,a.z+dt*a.vz)
   }
-  const opts={model,ground:native?ground:flat,water:flat,perchSurface:flat,
+  // Keep the original mid-stance station while the actor brakes or
+  // changes direction. Each rig remembers only four contacts. Work in map
+  // coordinates so contacts follow a deforming ground and survive growth.
+  const stations=tracked?Array.from({length:4},()=>({stamp:-Infinity})):null
+  if(stations)path.stance=(i,u,duty,t)=>{
+    const foot=stations[i],span=now-foot.stamp,dt=t-now
+    const fresh=span<0||span>.112||u<foot.u-.25||foot.gait!==input.gait
+    if(fresh) {
+      // A late sample in swing has no old footprint to reconstruct. Use
+      // the normal unpinned route until we see an actual touchdown.
+      foot.hold=u<=duty
+      if(foot.hold) {
+        const turn=clamp(a.turnRate*dt,-.73,.73),h=a.heading+.5*turn
+        const reach=dt*hypot(a.vx,a.vz)*(1-turn*turn/24)
+        foot.px=a.x+reach*cos(h)
+        foot.pz=a.z+reach*sin(h)
+        foot.yaw=a.heading+turn
+      }
+    }
+    foot.u=u;foot.stamp=now;foot.gait=input.gait
+    if(!foot.hold)return
+    foot.heading=foot.yaw
+    if(u>duty){
+      // A late acceleration can leave the old station beyond the reach of
+      // the leg. Fade that history out as soon as the toe has rolled off.
+      const k=smooth(duty,duty+.58*(1-duty),u)
+      if(k===1)return
+      const turn=clamp(a.turnRate*dt,-.817,.817),h=a.heading+.5*turn
+      const reach=dt*hypot(a.vx,a.vz)*(1-turn*turn/24)
+      const angle=a.heading+(abs(a.turnRate*dt)>.817?.5:1)*turn-foot.yaw
+      foot.heading+=k*Math.atan2(sin(angle),cos(angle))
+      foot.x=foot.px+k*(a.x+reach*cos(h)-foot.px)
+      foot.z=foot.pz+k*(a.z+reach*sin(h)-foot.pz)
+    }else{foot.x=foot.px;foot.z=foot.pz}
+    const dx=foot.x-a.x,dz=foot.z-a.z,c=cos(a.heading),s=sin(a.heading)
+    const adjust=(dx*c+dz*s)*(1/a.rigLength-1/a.rigScale)
+    foot.x=a.x+dx/a.rigScale+c*adjust
+    foot.z=a.z+dz/a.rigScale+s*adjust
+    return foot
+  }
+  const resize=p.juvenile||a.grewFrom||a.rigScale!==1
+  const supportGround=resize?fittedSurface(ground,a,frame):ground
+  const opts={model,ground:native?supportGround:flat,water:aquatic?water:flat,perchSurface:flat,
     flower:()=>flat.frame,perch:()=>flat.frame,home:flat.frame,phase:a.phase}
   if(native||entry.kind==='fish'||entry.pack==='twilight') opts.path=path
-  const bird=entry.kind==='bird'?birdRig(model,a,chart,frame,path,world):null
+  const bird=entry.kind==='bird'?birdRig(model,a,chart===ground?supportGround:chart,frame,path,world):null
   const evaluate=bird?null:makeAnimalMotion(opts)
   const input={seconds:0,wind:new Vector3(),season:'summer',weather:'sun',hour:14}
   const lookBase=makeFrame(),matrix=new Matrix4()
@@ -222,61 +336,96 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       f.up.copy(support.up)
     }
   }
-  const rest=key==='domestic-cat'||key==='red-fox'
-  let gait,previous=null,blendUntil=0,previousTime=-Infinity
-  const q=new Quaternion(),r=new Quaternion(),xyz=new Vector3(),scale=new Vector3()
-  const xyz2=new Vector3(),size2=new Vector3()
-  const settle=model.anchors.skin&&rest?Array.from({length:model.anchors.skin},()=>new Matrix4()):null
-  function blendGait(pose) {
-    if(gait!==input.gait) {
-      if(gait!==undefined&&previous&&now-previousTime<0.124) {
-        for(let i=0;i<settle.length;i++) settle[i].copy(previous[i])
-        blendUntil=now+0.098
-      }
-      gait=input.gait
-    }
-    previousTime=now
-    if(now<blendUntil) {
-      const alpha=smooth(blendUntil-0.098,blendUntil,now)
-      for(let j=0;j<pose.skin.length;j++) {
-        const joint=pose.skin[j]
-        settle[j].decompose(xyz,q,scale);joint.decompose(xyz2,r,size2)
-        joint.compose(xyz.lerp(xyz2,alpha),q.slerp(r,alpha),scale.lerp(size2,alpha))
-      }
-    }
-    previous??=pose.skin.map(m=>m.clone())
-    for(let i=0;i<pose.skin.length;i++) previous[i].copy(pose.skin[i])
-  }
+  const predator=motion==='stride'
+  const transition=model.anchors.skin&&tracked?gaitTransition(model,motion,a):null
   return function sample(seconds=world.time) {
     now=seconds
-    const age=seconds-a.since,pace=hypot(a.vx,a.vz)
+    if(a!==actor){
+      const blend=p.juvenile?smooth(.32,1,a.age):1-smooth(1,1.47,a.age)
+      a.rigLength=actor.rigLength*(1+blend*(length-1))
+    }
+    const age=seconds-a.since
+    const speed=hypot(a.vx,a.vz)/a.rigLength,pace=hypot(speed,a.turnRate*pivotRadius(p))
     sampleSurface(chart,p,a,seconds,base)
+    // A shore species can use both charts. Comparing along the local
+    // normal also works on the far side of a planet. In shallow water
+    // the ground still supports the feet, even when the actor is eating.
+    let afloat=false
+    if(aquatic) {
+      if(ground!==water){
+        ground.sample(a.x,a.z,seconds,support)
+        const depth=axis.subVectors(base.position,support.position).dot(base.up)
+        afloat=depth> -model.foot*a.rigScale*(key==='otter'?1.21:1.116)
+        if(!afloat)sampleSurface(ground,p,a,seconds,base)
+      }
+      input.afloat=afloat
+    }
     axis.copy(base.forward).multiplyScalar(cos(a.heading)).addScaledVector(base.across,sin(a.heading))
     orient(frame,base.up,axis)
     frame.position.copy(base.position)
     input.seconds=seconds
     input.heading=a.heading
-    input.pathDistance=a.distance
+    input.pathDistance=a.distance/a.rigLength
+    if(tracked||gamebirdKeys.has(key)) {
+      input.turning=abs(a.turnRate)*pivotRadius(p)>.011
+      const length=strideLength(key,p,a.state,speed,afloat)
+      input.stridePhase=aquatic&&!afloat?a.phase/TAU+input.pathDistance/length:a.stridePhase
+      input.strideSeconds=pace>.005?clamp(length/pace,small?.064:.132,2.4):undefined
+    }
+    if(entry.motion==='signal'||entry.motion==='glimmer'){
+      const site=world.site
+      input.hour=site.hour
+      input.sunrise=site.sunrise
+      input.sunset=site.sunset
+      input.weather=site.weather
+      input.artificialLight=site.artificialLight||!a.active
+    }
     if(key==='earthworm')input.suspension=a.captor!=null&&
       world.profiles[world.get(a.captor)?.key]?.attack==='peck'?smooth(.06,.206,age):0
-    if(entry.motion==='hawking') {
+    if(entry.motion==='signal')input.wingOpen=clamp(max(a.y>0.035?1:0,a.wing))
+    if(entry.motion==='hawking'||entry.motion==='signal') {
       input.bank=a.bank
       input.pitch=a.pitch
     }
     if(entry.kind==='reptile') input.bite=a.state==='snap'?smooth(-.004,.114,age):
       a.state==='eat'?1-smooth(.047,.39,age):0
-    if(key==='hedgehog') {
-      input.lookDown=a.state==='eat'?1.06+.069*sin(17.2*seconds):a.state==='bite'?smooth(0,.098,age):undefined
-      input.lookYaw=attack||a.state==='eat'?0:undefined
-    }
     input.alarm=a.state==='withdraw'||a.state==='freeze'?1:a.alert*0.56
     const strike=a.attack??a.recentStrike
     attack=strike&&seconds-strike.start<strike.duration+0.239?strike:null
-    if(rest) {
-      input.gait=attack?.style==='pounce'?'jump':a.state==='stalk'?'stalk':a.state==='sleep'?'sleep':
-        a.state==='rest'&&a.hunger<0.63?'sit':pace>1.25?'run':pace>0.63?'trot':pace>0.038?'walk':'idle'
+    const feeding=a.state==='eat'||a.state==='feed'||a.state==='bite'
+    const sleeping=a.state==='sleep'||a.state==='rest'
+    const watching=a.state==='freeze'||a.alert>.41
+    const moving=pace>max(.004,p.speed*.047)
+    if(tracked){
+      input.gait=moving?travelGait(key,p,a.state,speed,afloat):'idle'
+      input.strideWeight=smooth(.001,p.speed*.337,pace)
+      if(aquatic) {
+        if(feeding) input.gait='forage'
+        else if(!moving&&watching)input.gait='alert'
+        else if(!moving&&sleeping&&!afloat&&key==='otter')input.gait='rest'
+        if(!moving)input.strideWeight=0
+        input.lookDown=feeding?smooth(-.04,.146,age)*(afloat?.46:.934):undefined
+      } else if(motion==='hoof') {
+        if(feeding) input.gait='graze'
+        else if(!moving&&watching)input.gait='alert'
+        else if(sleeping)input.gait='rest'
+      } else if(key==='hedgehog') {
+        if(watching||a.state==='withdraw')input.gait='curl'
+        else if(feeding)input.gait='forage'
+        input.lookDown=a.state==='eat'?1.06+.069*sin(17.2*seconds):a.state==='bite'?smooth(0,.098,age):undefined
+        input.lookYaw=attack||a.state==='eat'?0:undefined
+      } else if(key==='european-mole'&&a.state==='burrow')input.gait='dig'
+      else if(!predator) {
+        if(feeding) input.gait='forage'
+        else if(!moving&&watching)input.gait='alert'
+        else if(sleeping&&motion==='prowl')input.gait='rest'
+      }
+    }
+    if(predator) {
+      if(attack?.style==='pounce') input.gait='jump'
+      else if(a.state==='sleep') input.gait='sleep'
+      else if(a.state==='rest'&&a.hunger<.63)input.gait='sit'
       input.bite=a.state==='eat'?0.49+0.49*sin(14*seconds):0
-      input.strideWeight=clamp(pace/(input.gait==='stalk'?0.166:0.319))
       input.lookDown=a.state==='eat'||a.state==='feed'?smooth(-.038,0.168,age)*(.946+.048*sin(seconds*11)):a.state==='stalk'?0.215:0
       input.lookYaw=a.state==='eat'||a.state==='stalk'||attack?0.026*sin(3.21*seconds):undefined
       input.jumpSeconds=attack?.effort
@@ -287,6 +436,7 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       const hop=a.hop??a.recentHop
       input.hopPhase=hop?(now-hop.at)/hop.duration:-.74
     }
+    transition?.begin(input)
     const pose=bird?bird(input,base):evaluate(input)
     if(!pose) return null
     if(!bird) {
@@ -295,7 +445,7 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       if(!native) {
         orient(pose,frame.up,frame.forward)
         pose.position.copy(base.position).addScaledVector(base.up,a.y-burrow-
-          (p.submerged?0:model.foot*a.scale))
+          (p.submerged?0:model.foot*a.rigScale))
         if(pose.feet?.length&&entry.kind==='insect') {
           pose.contact=null
           insectFeet(pose,pace)
@@ -309,20 +459,30 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
           } else pose.contact=null
         }
       } else {
-        const height=rest&&attack?.style==='pounce'?0:a.y
-        pose.position.addScaledVector(base.up,height+model.foot*(1-a.scale)-burrow)
+        const height=predator&&attack?.style==='pounce'?0:a.y
+        if(resize) {
+          sizePoint(pose.position,a,frame)
+          if(pose.paws)for(const paw of pose.paws) {
+            sizePoint(paw.position,a,frame)
+            if(paw.toe)sizePoint(paw.toe,a,frame)
+          }
+        }
+        pose.position.addScaledVector(base.up,height-burrow)
         if(pace<0.003&&entry.pack!=='reptiles') orient(pose,frame.up,frame.forward)
       }
-      if(rest) {
-        blendGait(pose)
-        const fox=key==='red-fox'
-        mouth.set(fox?0.259:0.241,fox?0.003:0.014,0).multiplyScalar(model.anchors.scale).applyMatrix4(pose.skin[9])
+      if(aquatic)pose.afloat=afloat
+      transition?.end(pose,base)
+      if(tracked&&model.anchors.nose) {
+        mouth.fromArray(model.anchors.nose)
+        if(predator) {
+          const s=model.anchors.scale
+          mouth.x-=.009*s
+          mouth.y-=.014*s
+        }else if(motion==='bound'||key==='hedgehog')mouth.y-=.012*model.anchors.scale
+        mouth.applyMatrix4(pose.skin[9]??pose.skin[4])
       } else if(entry.kind==='reptile') {
         mouth.fromArray(model.anchors.snout).applyMatrix4(pose.skin[model.anchors.headBone])
-      } else if(entry.pack==='woodlandEdge') {
-        mouth.fromArray(model.anchors.nose)
-        mouth.y-=.012*model.anchors.scale
-        mouth.applyMatrix4(pose.skin[9])
+
       } else if(tip&&pose.transforms?.head) {
         if(a.state==='tongue') pose.transforms.head.multiply(matrix.makeRotationZ(0.12))
         mouth.copy(tip).applyMatrix4(pose.transforms.head)
@@ -330,9 +490,10 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       orient(lookBase,pose.up,pose.forward,pose.bank,pose.pitch)
       lookBase.position.copy(pose.position)
       pose.grip??=new Vector3()
-      offset(pose.grip,lookBase,mouth.x*a.scale,mouth.y*a.scale,mouth.z*a.scale)
+      offset(pose.grip,lookBase,mouth.x*a.rigLength,mouth.y*a.rigScale,mouth.z*a.rigScale)
     }
-    pose.scale=a.scale
+    pose.scale=a.rigScale
+    pose.aspect=a.rigLength/a.rigScale
     pose.visible=!a.hidden&&!a.removed
     pose.state=a.state
     pose.seconds=seconds
@@ -340,13 +501,7 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       const carrier=world.get(a.captor)
       if(carrier&&['common-vole','wood-mouse','common-shrew'].includes(a.key)) {
         const hang=smooth(0,0.26,seconds-a.since)
-        const rotation=matrix.makeRotationZ(hang*(-0.19+0.091*sin(9*age)))
-        pose.transforms.head.multiply(rotation)
-        for(const [name,sign] of [['foreLeft',1],['foreRight',1],['hindLeft',-1],['hindRight',-1]]) {
-          const leg=pose.transforms[name],pivot=getPart(model,name)?.pivot
-          if(leg&&pivot) leg.makeRotationZ(sign*hang*0.35).setPosition(pivot)
-        }
-        pose.transforms.tail.multiply(matrix.makeRotationZ(0.63*hang))
+        suspendSmall(pose,model,hang,.214*sin(9*age)*hang)
       }
     }
     return pose
@@ -403,7 +558,7 @@ export function makeWildlifeLayer({parent,world,models,ground=flat,water=ground,
       world.interpolate(a.id,visual,seconds)
       // Reject ground animals with one height lookup. Allow for any slope
       // by expanding the sphere from the contact point to the model centre.
-      let radius=model.radius*1.52
+      let radius=model.radius*1.52*max(1,a.rigLength,a.rigScale)
       if(view&&chart.point&&visual.y===0) {
         chart.point(visual.x,visual.z,time,origin)
         radius+=abs(model.foot)
@@ -419,7 +574,7 @@ export function makeWildlifeLayer({parent,world,models,ground=flat,water=ground,
           state:null,pose:null,center:origin.clone()}
         rigs.set(a.id,rig)
       }
-      const distance=view?view.eye.distanceTo(origin)/model.span:0
+      const distance=view?view.eye.distanceTo(origin)/(model.span*a.rigLength):0
       const moving=a.carry!=null||a.captor!=null||a.attack||a.hop||a.alarm!=null
       const interval=moving||distance<14?0:distance<37?1/15:distance<82?1/8:1/4
       if(!rig.pose||a.state!==rig.state||seconds+1e-8>=rig.next||seconds<rig.at||!interval) {
@@ -435,6 +590,7 @@ export function makeWildlifeLayer({parent,world,models,ground=flat,water=ground,
         rig.pose.position.add(norm)
         rig.pose.grip?.add(norm)
         if(rig.pose.feet)for(const foot of rig.pose.feet)foot.position.add(norm)
+        if(rig.pose.paws)for(const paw of rig.pose.paws){paw.position.add(norm);paw.toe?.add(norm)}
         rig.center.copy(origin)
       }
       if(!rig.pose?.visible) continue
@@ -455,7 +611,7 @@ export function makeWildlifeLayer({parent,world,models,ground=flat,water=ground,
           const hanging=profile.attack==='peck'&&a.key==='earthworm'
           const grab=tongue?smooth(-.037,.078,age):leap?smooth(.036,.32,age):smooth(-.026,.091,age)
           const pickup=a.pickup
-          const floor=models.get(a.key).foot*a.scale
+          const floor=models.get(a.key).foot*a.rigScale
           if(pickup) {
             const chart=world.profiles[a.key].water?water:ground
             chart.sample(pickup.x,pickup.z,time,chartPoint)

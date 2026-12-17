@@ -38,7 +38,44 @@ for(const [pack,{near,far,entries}] of Object.entries(packs)){
 }
 after(()=>disposeAnimalLibrary(models))
 
-test('all 171 distant models work from a single GLB with no detailed slots or camera dependency',async()=>{
+test('the two glow-worms keep distinct flight, light organs and night signals',()=>{
+  const ground=makeSurface(),male=models.get('lesser-glow-worm')
+  const fly=makeAnimalMotion({model:male,ground})
+  const crawl=makeAnimalMotion({model:models.get('glow-worm'),ground})
+  const local=new Vector3(),relative=new Matrix4()
+  const origin=new Vector3().fromArray(male.anchors.lantern).sub(new Vector3().fromArray(male.anchors.abdomen))
+  const angles=[]
+  let dark=0
+  for(let i=0;i<180;i++) {
+    const frame={seconds:i/60,hour:21.7,sunset:21.5}
+    const beetle=fly(frame),female=crawl(frame)
+    const {abdomen,lantern,silkwingL,elytronL}=beetle.transforms
+    assert.ok(beetle.flight===1&&beetle.position.y>.09)
+    assert.ok(female.flight===0&&female.position.y<.01&&female.glow===1)
+    assert.ok(!female.transforms.silkwingL)
+    if(beetle.glow<.07)dark++
+    // A signalling segment rotates with the abdomen, even when dim.
+    relative.copy(abdomen).invert().multiply(lantern)
+    assert.ok(local.setFromMatrixPosition(relative).distanceTo(origin)<1e-8)
+    angles.push([silkwingL.elements[6],elytronL.elements[6]])
+  }
+  assert.ok(dark>3&&dark<30)
+  const range=index=>Math.max(...angles.map(a=>a[index]))-Math.min(...angles.map(a=>a[index]))
+  assert.ok(range(0)>.65&&range(1)<.18)
+  for(const sample of [fly,crawl]) {
+    const frame={seconds:.1,hour:23}
+    assert.ok(sample(frame).glow>.9)
+    for(const settings of [{hour:12},{artificialLight:true},{weather:'rain'},{hour:20,sunset:21.5}])
+      assert.equal(sample({...frame,...settings}).glow,0)
+    assert.ok(sample({...frame,hour:4,sunrise:4.5}).glow>.9)
+  }
+  const folded=fly({seconds:.1,hour:23,wingOpen:0})
+  assert.equal(folded.glow,0)
+  assert.ok(folded.transforms.silkwingL.determinant()<.001)
+  assert.ok(fly({seconds:.1,hour:23}).transforms.silkwingL.determinant()>.99)
+})
+
+test('all 263 distant models work from a single GLB with no detailed slots or camera dependency',async()=>{
   const ground=makeSurface(),home=ground.sample(0,0,0),socket=()=>home,parent=new Group()
   let count=0
   for(const pack of Object.keys(animalPacks)) {
@@ -73,18 +110,18 @@ test('all 171 distant models work from a single GLB with no detailed slots or ca
     disposeAnimalLibrary(distant)
   }
   assert.equal(parent.children.length,0)
-  assert.equal(count,171)
+  assert.equal(count,263)
 })
 
-test('171 animal models in 27 lazy packs, with a matching high and low mesh for each new animal',()=>{
+test('263 animal models in 42 lazy packs, with a matching high and low mesh for each new animal',()=>{
   const keys=Object.keys(animalSpecies)
-  assert.equal(keys.length,171)
-  assert.equal(Object.keys(animalPacks).length,27)
-  assert.equal(Object.keys(packs).length,16)
-  assert.equal(birdKeys.length,56)
-  assert.equal(models.size,87)
+  assert.equal(keys.length,263)
+  assert.equal(Object.keys(animalPacks).length,42)
+  assert.equal(Object.keys(packs).length,31)
+  assert.equal(birdKeys.length,70)
+  assert.equal(models.size,179)
   const count=kind=>keys.filter(key=>animalSpecies[key].kind===kind).length
-  assert.deepEqual(['insect','annelid','amphibian','mammal','bird','reptile','mollusc','fish'].map(count),[87,1,5,12,56,6,2,2])
+  assert.deepEqual(['insect','annelid','amphibian','mammal','bird','reptile','mollusc','fish'].map(count),[88,1,5,89,70,6,2,2])
   assert.doesNotMatch(JSON.stringify(animalSpecies),/spider|spinne|araneae|arachnid/i)
   for(const key of keys) {
     const {pack}=animalSpecies[key]
@@ -324,7 +361,7 @@ test('distant rigid batches preserve poses, index counts and empty frames',()=>{
   const ground=charts[0], camera=new PerspectiveCamera(66,1,0.001,250)
   camera.position.set(0,0,9)
   const view=makeAnimalView({maxDistance:130,nearSpans:0}).update(camera)
-  for(const key of ['common-vole','common-frog','earthworm','fire-salamander','mallard','starling']) {
+  for(const key of ['tree-frog','common-frog','earthworm','fire-salamander','mallard','starling']) {
     const model=models.get(key),parent=new Group()
     parent.position.set(0.39,-0.52,0.12)
     parent.rotation.y=0.46
@@ -391,7 +428,11 @@ test('planted and lifted bird toes clear the actual ground and bed at either det
         const seconds=i*0.277
         const pose=motion({seconds})
         for(const [j,leg] of pose.transforms.feet.entries()) {
-          const lift=Math.max(0,Math.sin(seconds*cycle+phase+j*Math.PI))*0.204*(leg.elements[13]-model.foot)
+          const lift=pose.footLift?.[j]??Math.max(0,Math.sin(seconds*cycle+phase+j*Math.PI))*0.204*(leg.elements[13]-model.foot)
+          if(pose.footLift) {
+            assert.equal(lift===0,pose.support[j])
+            assert.ok(lift>=0&&lift<.4*(leg.elements[13]-model.foot))
+          }
           // Measure every vertex independently against the known height
           // function. Undo only the intended step, along the body's up.
           let clearance=Infinity
@@ -411,7 +452,7 @@ test('planted and lifted bird toes clear the actual ground and bed at either det
       }
     }
   }
-  assert.equal(count,13*2*3*24*2)
+  assert.equal(count,25*2*3*24*2)
 })
 
 test('waders opt into a bed without changing water-only wading or other activities',()=>{
@@ -506,7 +547,7 @@ test('the cat and fox plant individual paws, jump under gravity and land forepaw
 
 test('close detail is opt-in, shared, selected by span and costs no extra calls per animal',()=>{
   const parent=new Group(),ground=makeSurface()
-  for(const key of ['domestic-cat','red-fox','hedgehog','robin','kestrel','common-vole']) {
+  for(const key of ['domestic-cat','red-fox','hedgehog','robin','kestrel','common-vole','pheasant','rooster','domestic-goose']) {
     const original=models.get(key),model={...original}
     const near=model.parts.reduce((n,p)=>n+p.triangles,0)
     addCloseDetail(model)
@@ -539,7 +580,16 @@ test('close detail is opt-in, shared, selected by span and costs no extra calls 
     assert.equal(sample(1,false).calls,0)
     assert.equal(sample(3).triangles,close.triangles)
     group.dispose()
-    for(const [i,p] of model.close.parts.entries())if(model.parts[i]!==p)p.geo.dispose()
+    for(const [i,p] of model.close.parts.entries())if(model.parts[i]!==p){
+      if(model.kind==='bird'&&p.part==='body'){
+        assert.equal(p.geo.attributes.uv.count,p.geo.attributes.position.count)
+        assert.ok(p.geo.attributes.uv.array.every(Number.isFinite),key+' plumage')
+        assert.equal(p.mat.normalMap.image.width,256)
+        assert.equal(p.mat.map,model.close.parts.find(x=>x.part==='mantle').mat.map)
+      }
+      p.geo.dispose()
+      if(p.mat!==model.parts[i].mat)p.mat.dispose()
+    }
   }
   assert.equal(parent.children.length,0)
 })
@@ -549,7 +599,7 @@ test('distant skinned schools share draws and keep the exact world-space vertice
   parent.position.set(1.63,.412,-.283)
   parent.rotation.set(.52,-.72,.21)
   const view={eye:new Vector3(30,20,30),visible:()=>true,nearSpans:1,closeSpans:.2}
-  for(const key of ['roach','sand-lizard','domestic-cat','common-pipistrelle']) {
+  for(const key of ['roach','sand-lizard','domestic-cat','common-vole','common-shrew','common-pipistrelle']) {
     const model=models.get(key),capacity=17
     const single=makeAnimalGroup(parent,model,capacity)
     const packed=makeAnimalGroup(parent,model,capacity,{batchFar:true})

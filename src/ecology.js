@@ -36,6 +36,7 @@ patch('firebug garden-ant','garden hedgerow meadow woodland town','ground','day'
 patch('european-hornet','woodland garden hedgerow','canopy','day',4,10)
 patch('great-green',fields+' garden','grass','day',6,10)
 patch('glow-worm','meadow hedgerow woodland garden','grass','glow',6,7)
+patch('lesser-glow-worm','woodland hedgerow meadow garden','air','glow',6,7)
 patch('earthworm','garden meadow woodland hedgerow farmland pond river','soil','damp',3,11)
 patch('european-mole','meadow garden farmland woodland hedgerow','soil','any')
 patch('common-vole',fields,'grass','any')
@@ -59,6 +60,38 @@ patch('red-squirrel','woodland garden town hedgerow','canopy','day')
 patch('hedgehog','garden hedgerow meadow woodland town','litter','night',4,10)
 patch('brown-hare','farmland meadow hedgerow','grass','any')
 patch('wild-rabbit','garden meadow farmland hedgerow town','grass','any')
+patch('leveret',fields,'grass','any',2,10)
+patch('rabbit-kit',bloom+' town','grass','any',3,10)
+patch('mountain-hare','alpine woodland','grass','any')
+patch('alpine-marmot','alpine','ground','day',4,10)
+patch('european-hamster european-ground-squirrel','farmland meadow hedgerow','grass','day',4,10)
+patch('badger polecat','woodland hedgerow garden farmland meadow river','litter','night')
+patch('pine-marten','woodland hedgerow','canopy','night')
+patch('stone-marten','garden hedgerow woodland town farmland','ground','night')
+patch('stoat least-weasel','woodland hedgerow meadow farmland garden river alpine','grass','any')
+patch('otter','river pond','shore','any')
+patch('eurasian-beaver coypu muskrat','river pond','shore','any')
+patch('water-vole','river pond meadow','shore','any')
+const clearings='woodland meadow hedgerow farmland'
+patch('red-deer red-hind roe-deer roe-doe fallow-deer fallow-doe sika-deer',clearings,'ground','any')
+patch('red-deer-calf roe-fawn',clearings,'grass','any',5,10)
+patch('wild-boar wild-sow',clearings+' river','ground','any')
+patch('boar-piglet',clearings+' river','ground','any',2,11)
+patch('chamois alpine-ibex','alpine','ground','day')
+patch('mouflon','alpine woodland meadow','ground','day')
+patch('european-bison','woodland meadow','ground','any')
+patch('eurasian-elk','woodland meadow river pond','ground','any')
+patch('reindeer','woodland alpine','ground','any')
+patch('wolf',clearings+' alpine','ground','any')
+patch('lynx brown-bear','woodland meadow alpine','ground','any')
+patch('wildcat','woodland meadow hedgerow','ground','night')
+patch('raccoon','river pond garden woodland town','ground','night')
+patch('raccoon-dog golden-jackal',clearings+' river pond','ground','night')
+patch('pheasant-hen grey-partridge',fields+' woodland','grass')
+patch('common-quail',fields,'grass','day',4,10)
+patch('capercaillie hazel-grouse','woodland alpine','ground')
+patch('black-grouse','woodland meadow alpine','ground')
+patch('rock-ptarmigan','alpine','ground')
 patch('sand-lizard','meadow hedgerow garden farmland','ground','sun',4,9)
 patch('wall-lizard','town hedgerow garden farmland','ground','sun',3,10)
 patch('slow-worm','meadow garden hedgerow woodland','litter','any',4,9)
@@ -94,12 +127,20 @@ patch('grey-heron great-egret kingfisher',banks,'shore')
 patch('black-headed-gull cormorant',banks,'air')
 patch('common-tern',banks,'air','day',4,9)
 patch('mallard mute-swan greylag-goose canada-goose coot moorhen great-crested-grebe tufted-duck',banks,'water','any')
+// Keep domestic stock on the farm unless the host explicitly places it.
+patch('horse grey-horse draft-horse pony foal donkey cow simmental-cow highland-cow bull calf water-buffalo','farmland','ground','any')
+patch('sheep ram lamb goat billy-goat goat-kid alpaca llama pig saddleback-pig piglet','farmland','ground','any')
+patch('domestic-rabbit lop-rabbit','farmland garden','grass','any')
+patch('border-collie shepherd-dog dachshund kitten persian-cat persian-kitten norwegian-forest-cat norwegian-forest-kitten siamese-cat siamese-kitten','farmland garden town','ground','any')
+patch('rooster hen chick guinea-fowl turkey','farmland','ground')
+patch('domestic-duck domestic-goose','pond farmland','water')
 export const habitatRules=Object.freeze(locations)
 
 const seasonMonths={spring:5,summer:7,autumn:9,winter:1}
 function readSite(site) {
-  const {biome,hour=14,season='summer',weather='sun',sunrise=6,sunset=19}=site
+  const {biome,range='europe',hour=14,season='summer',weather='sun',sunrise=6,sunset=19}=site
   const month=site.month??seasonMonths[season]
+  if(range!=='europe'&&range!=='central')throw new RangeError('Expected europe or central as the animal range')
   if(!Object.hasOwn(biomes,biome)||!['sun','cloud','rain'].includes(weather)||
     !Number.isInteger(month)||month<1||month>12||!Number.isFinite(hour)||hour<0||hour>=24||
     !(sunrise>=0&&sunrise<sunset&&sunset<=24)||!Number.isFinite(sunrise+sunset))
@@ -109,7 +150,7 @@ function readSite(site) {
   const cover=site.cover??(biome==='woodland'||biome==='hedgerow'?0.85:0.33)
   if(!(wet>=0&&wet<=1&&cover>=0&&cover<=1&&Number.isFinite(wet+cover)))
     throw new RangeError('Moisture and cover must be between zero and one')
-  return {biome,month,nearWater,wet,cover,rain:weather==='rain',bright:weather==='sun',
+  return {biome,range,month,nearWater,wet,cover,rain:weather==='rain',bright:weather==='sun',
     afterRain:!!site.afterRain,twilight:hour>=sunset-1.6||hour<sunrise+1.6,
     night:hour>=sunset||hour<sunrise,dusk:hour>=sunset-1&&hour<sunset+3,
     flowers:site.flowers!==false,lit:!!site.artificialLight}
@@ -117,10 +158,11 @@ function readSite(site) {
 
 function inactive(key,rule,s) {
   if(!rule) return 'Outside the regional collection'
+  if(s.range==='central'&&key==='reindeer') return 'Outside Central Europe'
   if(!rule.biomes.includes(s.biome)) return 'Different biome'
   if(s.month<rule.start||s.month>rule.end) return 'Out of season'
   if((rule.layer==='water'||rule.layer==='shore'&&['river','pond'].includes(s.biome)||
-    ['dragonfly','damselfly','tree-frog','marsh-frog'].includes(key))&&!s.nearWater) return 'Needs nearby water'
+    ['dragonfly','damselfly','tree-frog','marsh-frog','water-vole'].includes(key))&&!s.nearWater) return 'Needs nearby water'
   if(rule.layer==='flowers'&&!s.flowers) return 'No flowers available'
   switch(rule.cycle) {
     case 'day':

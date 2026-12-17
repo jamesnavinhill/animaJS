@@ -88,9 +88,10 @@ export function makeSkinGroup(parent,model,capacity,batchFar=false) {
     const packed=mesh.skeleton.bones.length>size
     const frame=packed?placement:mesh.matrix
     frame.makeBasis(body.forward,body.up,body.across).setPosition(pose.position).premultiply(inverse)
-    if(pose.scale!=null) {
-      if(!(pose.scale>0&&Number.isFinite(pose.scale))) throw new RangeError('Invalid animal scale')
-      frame.scale(scale.setScalar(pose.scale))
+    if(pose.scale!=null||pose.aspect!=null) {
+      const height=pose.scale??1,length=height*(pose.aspect??1)
+      if(!(height>0&&length>0&&Number.isFinite(height+length))) throw new RangeError('Invalid animal scale')
+      frame.scale(scale.set(length,height,height))
     }
     mesh.matrixWorldNeedsUpdate=true
     for(let i=0;i<size;i++) {

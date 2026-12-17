@@ -108,6 +108,9 @@ export function disposeInsectLibrary(models) {
       for (const part of lod?.parts ?? []) {
         resources.add(part.geo)
         resources.add(part.mat)
+        // The GLB owns its pigment. Releasing a generated close material
+        // separately decrements the reference count of shared coat tiles.
+        if (lod!==model.close && part.mat.map) resources.add(part.mat.map)
       }
     }
   }

@@ -80,6 +80,11 @@ function makeEarthworm({ model, ground, phase }) {
   }
 }
 
+// A sampler without site data shows the animal's characteristic display.
+export function canSignal({hour, sunrise=6, sunset=19, artificialLight, weather}) {
+  return !artificialLight && weather!=='rain' && (hour==null || hour>=sunset || hour<sunrise)
+}
+
 function makeGlowworm({ model, ground, phase }) {
   const part=partMap(model)
   if(part.get('rings')?.copies!==9||part.get('legs')?.copies!==6||
@@ -108,7 +113,8 @@ function makeGlowworm({ model, ground, phase }) {
     pose.position.copy(base.position).addScaledVector(base.up,-model.foot)
     const nod=Math.sin(t*1.36+phase)
     pose.state=move<0.15?'glow':'creep'
-    pose.action=pose.state==='glow'?'Holding a steady glow':'Creeping'
+    pose.glow=canSignal(frame)?1:0
+    pose.action=pose.state==='glow'?(pose.glow?'Holding a steady glow':'Resting'):'Creeping'
     head.makeRotationZ(0.082*nod).setPosition(headAt)
     // The wingless female raises the end of the abdomen, exposing the
     // ventral light organs. Keep the final two tergites and light together.
@@ -125,6 +131,7 @@ function makeGlowworm({ model, ground, phase }) {
       y+=dy
       z+=dz
     }
+    if(!pose.glow)lantern.scale(scale.setScalar(.024))
     for(let i=0;i<6;i++){
       const side=i%2?1:-1,pair=Math.floor(i/2)
       const beat=TAU*1.77*t+phase+Math.PI*(pair+i%2)

@@ -6,13 +6,16 @@ import { strict as assert } from 'node:assert'
 // Bake the atlas from the near geometry. No 3D viewers run in the picker.
 await withBrowser(async (browser, url) => {
   const { page, errors } = await openStudy(browser, url, 'gl', 'clean', 560, 400)
-  const data = await page.evaluate(async () => {
+  const sculpts = process.argv.includes('--sculpts')
+  const data = await page.evaluate(async sculpts => {
     const T = await import('three')
     const { animalPacks, animalSpecies, makeAnimalGroup, disposeAnimalLibrary, makeAnimalMotion, makeSurface } = await import('./src/index.js')
-    const { loadAnimalPack } = await import('./src/loader.js')
+    const { loadAnimalPack, loadAnimalSculpt, sculptKeys } = await import('./src/loader.js')
+    const { addCloseDetail } = await import('./src/detail.js')
     const { makeBranch } = await import('./example/aviary.js')
     const { renderer } = window.study.study
-    const columns = 7, count = Object.keys(animalSpecies).length, rows = Math.ceil(count / columns)
+    const labels = sculpts ? sculptKeys.map(k => animalSpecies[k]) : Object.values(animalSpecies)
+    const columns = sculpts ? 4 : 7, count = labels.length, rows = Math.ceil(count / columns)
     const sheet = document.createElement('canvas'), atlas = document.createElement('canvas')
     const iw=224, ih=168
     sheet.width = columns * 328
@@ -31,10 +34,10 @@ await withBrowser(async (browser, url) => {
     ctx.fillText('animaJS', 28, 62)
     ctx.fillStyle = '#ffdb7c'
     ctx.font = '500 18px Segoe UI'
-    ctx.fillText('FIELD COLLECTION     /     ' + count + ' TEMPLATES', 224, 59)
+    ctx.fillText(sculpts ? count + ' TEXTURED SCULPTS' : 'FIELD COLLECTION     /     ' + count + ' TEMPLATES', 224, 59)
     ctx.textAlign = 'right'
     ctx.fillStyle = '#c9d6ca'
-    ctx.fillText('animaJS   ·   Includes Insect World geometry © 2026 xr843   ·   MIT', sheet.width - 29, 59)
+    ctx.fillText(sculpts ? 'animaJS   ·   Base geometry and colour from Tripo Studio' : 'animaJS   ·   Includes Insect World geometry © 2026 xr843   ·   MIT', sheet.width - 29, 59)
     ctx.textAlign = 'left'
     const scene = new T.Scene(), camera = new T.OrthographicCamera(-1.4, 1.4, 1, -1, 0.001, 24)
     const ground=makeSurface(),perch=()=>ground.frame
@@ -79,7 +82,6 @@ await withBrowser(async (browser, url) => {
     sun.position.set(1, 2, 1.4)
     rim.position.set(-1.4, 1.2, -1.9)
     scene.add(sun, rim, new T.HemisphereLight(0xe4f6ff, 0xffcd86, 2.3))
-    const labels = Object.values(animalSpecies)
     const top = new Set(['monarch-butterfly','swallowtail','ground-beetle','ladybird','tortoise-beetle',
       'goliath-beetle','stag-beetle','flower-chafer','silk-moth','water-strider','dragonfly','water-scavenger',
       'diving-beetle','earwig','leaf-beetle','whirligig-beetle','cockroach','crane-fly','hoverfly',
@@ -180,41 +182,60 @@ await withBrowser(async (browser, url) => {
       'common-blue':3.62,'brimstone':3.38,comma:3.2,
       'great-green':0.59,'ground-beetle':2.91,bumblebee:1.27,honeybee:1.41,
       hoverfly:1.33,'hawk-moth':2.71,dragonfly:1.7,damselfly:1.01,'earthworm':0.81,
-      'common-frog':3.23,'tree-frog':3.2,'marsh-frog':3.16,'glow-worm':1.51,
+      'common-frog':3.23,'tree-frog':3.2,'marsh-frog':3.16,'glow-worm':1.51,'lesser-glow-worm':.16,
       robin:1.19,'blue-tit':3.31,goldfinch:3.01,'barn-owl':1.37,'tawny-owl':1.41,
       'eagle-owl':1.49,'great-tit':3.15,wren:3.2,blackbird:3.29,jay:3.23,'mute-swan':3.3,
       'sand-lizard':.318,'wall-lizard':.346,'grass-snake':.273,'smooth-snake':1.21,adder:1.946,
       'domestic-cat':.45,'red-fox':.481,'common-pipistrelle':.269,'common-mosquito':.179,
-      'red-squirrel':.528,'brown-hare':.931,'wild-rabbit':1.833,hedgehog:1.43,
+      'red-squirrel':.528,'brown-hare':.872,'wild-rabbit':1.833,hedgehog:1.43,
+      horse:.28,'red-deer':.27,'roe-fawn':.45,rooster:.446,capercaillie:.21,'black-grouse':.23,turkey:.24,
+      'persian-cat':.24,'norwegian-forest-cat':.67,'siamese-cat':.39,
+      'persian-kitten':.587,'norwegian-forest-kitten':.41,'siamese-kitten':.517,
+      'shepherd-dog':.419,kitten:.65,'grey-horse':.23,'wild-boar':.254,otter:.41,badger:.31,
       roach:.74,stickleback:.344,'red-slug':.87,'roman-snail':.229,
+    }
+    const poses={
+      'red-squirrel':'alert','brown-hare':'bound','wild-rabbit':'idle',hedgehog:'walk',
+      leveret:'idle','rabbit-kit':'alert','mountain-hare':'idle','domestic-rabbit':'idle','lop-rabbit':'idle',
+      badger:'walk','pine-marten':'alert','stone-marten':'walk','least-weasel':'walk',stoat:'alert',
+      'eurasian-beaver':'walk',muskrat:'walk',coypu:'walk','water-vole':'alert',otter:'walk',
+      'alpine-marmot':'alert','european-ground-squirrel':'alert','european-hamster':'walk',
+      'persian-kitten':'sit','norwegian-forest-kitten':'groom','siamese-kitten':'sit',
+      kitten:'sit','shepherd-dog':'walk','border-collie':'sit',dachshund:'walk',lynx:'walk',
+      'brown-bear':'walk','red-deer':'walk','wild-boar':'root', 'fallow-deer':'walk',
+      capercaillie:'alert',turkey:'alert',rooster:'walk','black-grouse':'alert',
+      'domestic-duck':'walk','domestic-goose':'walk',cow:'walk',calf:'walk','grey-horse':'trot',
     }
     const onLeaf=['leaf','roost','stalk','sway','leap','jump','sally','reed','roof']
     const onEarth=['walk','spring','tucked','trail','scurry']
     const fine=new Set(['katydid','cricket','stick-insect','ichneumon-wasp','longhorn-beetle','crane-fly','mosquito','great-green','mantis','caddisfly','lacewing'])
     const project = new T.Matrix4(), matrix = new T.Matrix4(), v = new T.Vector3(), bounds = new T.Box3()
-    for (const pack of Object.keys(animalPacks)) {
-      const models = await loadAnimalPack('./assets', pack)
+    for (const pack of sculpts ? sculptKeys : Object.keys(animalPacks)) {
+      const models = sculpts ? await loadAnimalSculpt('./extras/sculpts', pack) : await loadAnimalPack('./assets', pack)
       for (const model of models.values()) {
         const { key } = model
-        const batch = makeAnimalGroup(scene, model, 1)
+        // Draw only one pose per card, with exactly the optional material
+        // and fibres that the lab uses at portrait distance.
+        if(model.kind==='bird'||model.kind==='mammal')addCloseDetail(model)
+        const batch = makeAnimalGroup(scene, model.close??model, 1)
         batch.reset()
         const entry=animalSpecies[key]
         const side=model.kind==='bird'
         const flying=side&&['swallow','swift','martin','gull','kite','soar','tern'].includes(entry.profile)
         const perched=side&&!flying&&entry.habitat==='perch'
-        const swimmer=side&&['swim','wade'].includes(entry.habitat)
-        const pale=['barn-owl','great-egret','white-stork','mute-swan','small-white','orange-tip','brimstone'].includes(key)
-        const dark=['blackbird','swift','jackdaw','carrion-crow','european-mole','alpine-salamander','starling','coot','moorhen'].includes(key)
+        const swimmer=side&&!poses[key]&&['swim','wade'].includes(entry.habitat)
+        const pale=['domestic-goose','domestic-duck','grey-horse','mountain-hare','rock-ptarmigan','sheep','lamb','barn-owl','great-egret','white-stork','mute-swan','small-white','orange-tip','brimstone'].includes(key)
+        const dark=['black-grouse','capercaillie','badger','wild-boar','brown-bear','water-buffalo','blackbird','swift','jackdaw','carrion-crow','european-mole','alpine-salamander','starling','coot','moorhen'].includes(key)
         const {motion}=entry
         const folded=['common-blue','brimstone','comma'].includes(key)
         const airborne=pack==='twilight'||model.kind==='fish'
         const surface=airborne?null:key==='earthworm'?mud:swimmer||['skate','skim'].includes(motion)?wet:
-          (side&&!flying&&entry.habitat==='ground'||model.kind&&!side||onEarth.includes(motion))?soil:
+          (side&&!flying&&(entry.habitat==='ground'||poses[key])||model.kind&&!side||onEarth.includes(motion))?soil:
           onLeaf.includes(motion)?leaf:null
         const band=pack==='butterflies'||['forage','flower','hover','feeding','flutter'].includes(motion)
-        scene.background=key==='glow-worm'?night:dark?meadow:pale?river:swimmer||flying||airborne?river:
+        scene.background=key.endsWith('glow-worm')?night:dark?meadow:pale?river:swimmer||flying||airborne?river:
           side||band?woods:model.kind||surface===soil?humus:surface===leaf||fine.has(key)?woods:paper
-        sun.intensity=key==='glow-worm'?1.2:pale?2.54:dark?4.6:3.29
+        sun.intensity=key.endsWith('glow-worm')?1.84:pale?2.54:dark?4.6:3.29
         branch.visible=perched
         if(perched) {
           branch.scale.setScalar(entry.length)
@@ -223,9 +244,9 @@ await withBrowser(async (browser, url) => {
         // Use the live sampler even for insects. Contact targets are needed
         // to build all six legs, and folded wings reveal the reverse pattern.
         const sample=makeAnimalMotion({model,ground,water:ground,perch,perchSurface:ground,
-          home:ground.frame,flower:perch,activity:side?(flying?'flight':entry.habitat):undefined})
+          home:ground.frame,flower:perch,activity:poses[key]??(side?(flying?'flight':entry.habitat):undefined)})
         const t=shots[key]??(flying?0:swimmer?0.27:side?2.37:2.61)
-        const pose=sample({seconds:t,wind:new T.Vector3(),hour:14,season:'summer',weather:'sun'})
+        const pose=sample({seconds:t,wind:new T.Vector3(),hour:key.endsWith('glow-worm')?23:14,season:'summer',weather:'sun'})
         if (!pose) throw new Error('Empty pose for '+key)
         if(flying||motion==='patrol') pose.bank=pose.pitch=0
         batch.place(pose)
@@ -244,14 +265,20 @@ await withBrowser(async (browser, url) => {
         else if (motion==='scuttle') camera.position.set(.72,.673,1)
         else if (motion==='school') camera.position.set(.339,.066,1)
         else if (motion==='glide') camera.position.set(.114,.205,1)
-        else if (motion==='stride') camera.position.set(.68,.193,1)
+        else if (motion==='hoof') camera.position.set(.391,.128,1)
+        else if (motion==='prowl'||motion==='paddle') camera.position.set(.527,.214,1)
+        else if (motion==='bound'||motion==='amble') camera.position.set(.352,.218,1)
+        else if (key.endsWith('kitten')) camera.position.set(.928,.157,1)
+        else if (motion==='stride') camera.position.set(.598,.153,1)
         else if (model.kind==='mammal'||model.kind==='amphibian') camera.position.set(motion==='hop'?0.79:0.45,motion==='crawl'?1.26:0.365,1)
         else if (key==='earthworm') camera.position.set(0.26,1.89,1)
+        else if (key==='lesser-glow-worm') camera.position.set(.56,-.169,1)
         else if (key==='glow-worm') camera.position.set(-0.664,0.426,1)
         else if (folded) camera.position.set(0.269,0.418,1)
         else if (pack==='butterflies') camera.position.set(-0.235,2.1,0.036)
         else camera.position.set(top.has(key)?0.35:fine.has(key)?0.84:0.48,
           top.has(key)?1.82:fine.has(key)?0.417:0.6,1)
+        if(model.kind==='mammal'||model.kind==='bird')camera.position.setLength(Math.max(2.42*model.span,2))
         camera.lookAt(0,0,0)
         camera.updateMatrixWorld(true)
         bounds.makeEmpty()
@@ -293,14 +320,15 @@ await withBrowser(async (browser, url) => {
             map.needsUpdate=true
           }
         }
-        halo.visible=lantern.visible=key==='glow-worm'
+        halo.visible=lantern.visible=key.endsWith('glow-worm')
         if(lantern.visible) {
-          const m=pose.transforms.lantern
-          lantern.position.setFromMatrixPosition(m).add(new T.Vector3(-0.0014,0.00023,0.0014))
-          lantern.intensity=0.00072
+          const male=motion==='signal'
+          batch.parts.find(p=>p.part==='lantern'&&!p.coarse).mesh.getMatrixAt(0,matrix)
+          lantern.position.set(0,male?-.00024:-.00128,0).applyMatrix4(matrix).applyMatrix4(batch.root.matrix)
+          lantern.intensity=male?.000022:.000072
           halo.position.copy(lantern.position)
-          halo.material.opacity=0.87
-          halo.scale.setScalar(0.0084)
+          halo.material.opacity=.6
+          halo.scale.setScalar(male?.0075:.011)
         }
         const mid = bounds.getCenter(new T.Vector3()), size = bounds.getSize(new T.Vector3())
         const scale = (perched?0.584:0.559) * Math.max(size.x/1.35, size.y)
@@ -329,10 +357,10 @@ await withBrowser(async (browser, url) => {
       disposeAnimalLibrary(models)
     }
     return [sheet.toDataURL('image/jpeg', 0.94),atlas.toDataURL('image/webp',0.94)]
-  })
+  }, sculpts)
   assert.deepEqual(errors, [])
   const decode = s => Buffer.from(s.split(',')[1], 'base64')
-  await writeFile(join(output,'collection.jpg'),decode(data[0]))
-  await writeFile('example/atlas.webp',decode(data[1]))
+  await writeFile(join(output,sculpts?'sculpts.jpg':'collection.jpg'),decode(data[0]))
+  await writeFile(sculpts?'extras/sculpts/atlas.webp':'example/atlas.webp',decode(data[1]))
   await page.close()
 })
