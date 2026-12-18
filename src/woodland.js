@@ -14,6 +14,8 @@ const v=p=>new Vector3().fromArray(p)
 const bell=(a,b,t)=>sin(PI*clamp((t-a)/(b-a)))**2
 const mix=(a,b,t)=>a+(b-a)*t
 const absCycle=q=>Math.abs(q-round(q))
+// Repeatable draw in [0,1) for the side and strength of each alert cue.
+const grain=(n,s)=>{const x=sin(n*127.1+s*311.7)*43758.5453;return x-floor(x)}
 
 // Cubic fit of the metatarsal angle during stance. Hall et al. (2022),
 // six animals weighted equally after resampling 49 contact intervals.
@@ -152,11 +154,50 @@ export function makeWoodland({ model, ground = makeSurface(), phase = 0, path, a
     const scan=sin(1.954*t+phase)*.178+cos(.928*t)*.166
     const forage=mode==='forage'?1:0,alert=mode==='alert'?1:0
     const resting=mode==='idle'?1:0
+    // An alert hopper reacts to separate sounds instead of sweeping. Each
+    // cue has a seeded side and strength. The near ear turns first and the
+    // far ear follows. The head gathers, orients, holds still and then
+    // settles partway back. A squirrel glances in two quick steps.
+    let heed=0,aimNear=0,aimFar=0,prick=0,lift=0,freeze=0,gather=0,settle=0,beat=-1,cock=0,cueSide=0
+    if(alert){
+      const young=key==='leveret'||key==='rabbit-kit',lop=key==='lop-rabbit'
+      const pace=squirrel?.62:(hare?1:.86)*(young?1.15:1)
+      const span=(squirrel?4.3:hare?6.4:5.6)+(young?.7:0)
+      const u=time/span+phase/TAU+.31,k=floor(u),w=(u-k)*span
+      const r1=grain(k,phase),r2=grain(k+.5,phase),r3=grain(k+.25,phase)
+      cueSide=r1<.5?-1:1
+      const bearing=cueSide*(.3+.34*r2)*(squirrel?1.15:hare?1:.9)*(young?.58:1)*(r3<.28?.4:1)
+      const lead=(squirrel?.1:hare?.3:.22)*(young?1.2:1),d=squirrel?.2:.42*pace
+      const turn=squirrel?.62*smooth(lead,lead+d,w)+.38*smooth(lead+.38,lead+.38+d,w):
+        smooth(lead,lead+d,w)+.08*bell(lead+.6*d,lead+1.9*d,w)
+      const release=lead+d+(1.2+.9*r3)*pace+(young?.6:0)
+      const back=smooth(release,release+1.3*pace,w),fade=1-smooth(span-1.2,span-.05,w)
+      freeze=smooth(.5*lead,lead+d,w)*(1-smooth(release-.1,release+.7,w))
+      const cue=bearing*turn*(1-.72*back)*fade,drift=.015*(1-freeze)*sin(.47*t+phase)
+      heed=cue+drift
+      const hear=smooth(.02,.2*pace,w)*fade,follow=smooth(.14*pace,.46*pace,w)*fade
+      // Ear aims are relative to the head and cancel the usual ear lag. A
+      // host-driven lookYaw keeps that lag and gets no extra swivel.
+      const free=frame.lookYaw==null?1:0
+      const swivel=(squirrel?.45:lop?.3:hare?1:.85)*(young?.7:1)
+      // The neutral drift is side-independent, so both ears share it and a
+      // near/far swap at a cue boundary cannot make the ears jump.
+      const shared=(.489-.775*swivel)*drift
+      aimNear=free*(swivel*(bearing*hear*(1-.6*back)-cue)+.489*cue+shared)
+      aimFar=free*(.55*swivel*(bearing*follow*(1-.6*back)-cue)+.489*cue+shared)
+      prick=hear*(1-.7*back)
+      lift=(squirrel?.06:lop?.04:hare?.16:.13)*(young?.7:1)
+      gather=bell(.03,lead+.5*d,w)*(young?.6:1)
+      settle=bell(release,release+1.4*pace,w)
+      cock=squirrel?.12*cueSide*freeze:0
+      beat=w
+    }
+    const hush=1-alert*(.55+.4*freeze)
     const curling=hog&&mode==='curl'?(path?1:
       smooth(.163,1.064,mod(time,6))*(1-smooth(4.275,5.619,mod(time,6)))):0
     const probe=.5-.5*cos(3.127*t+phase+.019*breathing)
     const lookDown=clamp(frame.lookDown??(forage?.803+.174*probe:resting?.17:.018))
-    const lookYaw=(frame.lookYaw??scan)*(1-.791*gaitWeight)*(1-curling)
+    const lookYaw=(frame.lookYaw??(alert?heed:scan))*(1-.791*gaitWeight)*(1-curling)
     const hop=!hog&&moving,q=mod(cycle,1)
     const takeoff=running?.086:rabbit?.177:.123,touch=running?.56:rabbit?.529:.588
     const flying=hop&&q>=takeoff&&q<touch
@@ -205,7 +246,7 @@ export function makeWoodland({ model, ground = makeSurface(), phase = 0, path, a
 
     const pitch=upright+airborne*(.219-.492*smooth(.081,.931,f))+
       .086*coil-.167*landing-(hog?.046:.241)*forage+.031*curling
-    const wave=hog?.058*gaitWeight*sin(TAU*cycle):(.041*alert+.011)*sin(t*1.21)
+    const wave=hog?.058*gaitWeight*sin(TAU*cycle):(.041*alert*hush+.011)*sin(t*1.21)
     const length=chest.x-hips.x
     const reach=H*(.153*airborne-.082*coil-.059*landing)
     const axisLength=length+reach*2
@@ -232,11 +273,12 @@ export function makeWoodland({ model, ground = makeSurface(), phase = 0, path, a
       size.set((axisLength/length)*squash,1+.013*breathing+.094*curling,1+.012*breathing+.091*curling))
     delta(2,chest,rib,-wave,-wave,pitch*.771-.909*curling,size.set(squash,1,1+.056*curling))
 
-    const nod=.043*cos(time*6.54)-.132*airborne+.078*alert-
-      (hog?.234:.791)*lookDown-.53*curling
+    const nod=.043*hush*cos(time*6.54)-.132*airborne+.078*alert-
+      (hog?.234:.791)*lookDown-.53*curling+.06*gather-.05*settle
     skull.subVectors(head,chest).add(rib)
-    skull.x+=H*(.177*airborne-.431*upright+.111*forage-.802*curling)
-    skull.y+=H*(.188*upright-.27*airborne-.217*lookDown-.507*curling+.021*sin((hog?11.2:6.23)*time))
+    skull.x+=H*(.177*airborne-.431*upright+.111*forage-.802*curling-.03*gather)
+    skull.y+=H*(.188*upright-.27*airborne-.217*lookDown-.507*curling+.021*hush*sin((hog?11.2:6.23)*time)+
+      .03*gather-.015*settle)
     skull.z-=H*.324*sin(lookYaw)
     if(forage) {
       const gap=H*((hog?.139:squirrel?.162:key==='leveret'?.161:hare?.124:.158)+.109*(1-probe)+.014*sin(11*t))
@@ -250,19 +292,21 @@ export function makeWoodland({ model, ground = makeSurface(), phase = 0, path, a
     scruff.y+=.078*H*(1-curling)
     const tilt=atan2(skull.y-rib.y,skull.x-rib.x)-atan2(head.y-chest.y,head.x-chest.x)
     delta(3,neck,scruff,0,lookYaw*.46,.793*tilt,size.set(squash,1,1))
-    delta(4,head,skull,.138*lookYaw,lookYaw,nod,size.set(1-.723*curling,1-.632*curling,1-.491*curling))
+    delta(4,head,skull,.138*lookYaw+cock,lookYaw,nod,size.set(1-.723*curling,1-.632*curling,1-.491*curling))
 
     const blink=max(bell(0,.168,mod(time+phase+.61,3.994)),
       bell(0,.18,mod(time+phase+.71,7.263)),curling*.94)
     for(let i=0;i<2;i++){
       const side=i*2-1
-      const listen=bell(.437,.757,mod(t+.34+2.42*i,4.916))
+      const listen=alert?0:bell(.437,.757,mod(t+.34+2.42*i,4.916))
+      // Positive yaw faces -z, so the ear on the far side of +z is nearer.
+      const near=ears[i].z*cueSide<0
       const lay=moving&&!hog?max(.713*airborne,running?.635*gaitWeight:0):0
       const fold=hog?curling*.851:key==='lop-rabbit'?.03*alert:
         (hare?1.091:.846)*lay+.353*forage
-      delta(5+i,ears[i],ears[i],side*(.064+.073*sin(1.15*t+i)+.059*alert),
-        .147*sin(1.78*t+2*i)-lookYaw*.489+side*.37*listen,
-        fold+.264*listen+(i?.071:-.105)+.086*cos(2.36*t))
+      delta(5+i,ears[i],ears[i],side*(.064+.073*hush*sin(1.15*t+i)+.059*alert),
+        .147*hush*sin(1.78*t+2*i)-lookYaw*.489+side*.37*listen+(near?aimNear:aimFar),
+        fold+.264*listen+(i?.071:-.105)+.086*hush*cos(2.36*t)-lift*prick*(near?1:.6)+.4*lift*settle)
         .premultiply(skin[4])
       delta(7+i,eyes[i],eyes[i],0,0,0,size.set(1,1-.96*blink,1)).premultiply(skin[4])
     }
@@ -276,9 +320,11 @@ export function makeWoodland({ model, ground = makeSurface(), phase = 0, path, a
         const lag = moving?gaitWeight*(.526-.303*cos(TAU*(q-.84-.088*u))+.071*sin(t*4.3-u*1.531)):0
         const flick = bell(1.67, 1.95, mod(time - 0.294 * u + phase, 2.77))
         const sweep = (0.106 + 0.224 * u) * sin(t * 3.48 - 2.27 * u) + 0.15 * sin(t * 1.49)
+        // Alarm flicks run down the brush when a cue arrives.
+        const burst = alert ? bell(.05, .3, beat - .07 * u) + .6 * bell(.42, .66, beat - .07 * u) : 0
         const drift = 0.093 * sin(1.74 * t - 1.6 * u) + 0.45 * flick +
-          1.006 * lag * (0.714 + 0.344 * u) + 0.071 * quiet + 0.12 * alert
-        delta(10 + i, brush[i], P, sweep * 0.367, -sweep, drift)
+          1.006 * lag * (0.714 + 0.344 * u) + 0.071 * quiet + 0.12 * alert + 0.38 * burst
+        delta(10 + i, brush[i], P, sweep * 0.367 * hush, -sweep * hush, drift)
         Q.copy(brush[i + 1]).applyMatrix4(skin[10 + i])
         P.copy(Q)
       }

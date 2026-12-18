@@ -5,17 +5,37 @@ import {footfall} from './footfall.js'
 import {prowlMeasures} from './wildlife-gaits.js'
 
 export const mustelidActions=Object.freeze([
-  'walk','trot','run','bound','forage','alert','idle','rest','swim',
+  'walk','trot','run','bound','forage','alert','idle','rest','swim','shake',
 ])
 
-const {sin,cos,max,min,sqrt,atan2,round,abs,tanh}=Math
+const {sin,cos,max,min,sqrt,atan2,round,abs,tanh,exp}=Math
 const v=p=>new Vector3().fromArray(p)
 const bell=(a,b,t)=>sin(Math.PI*clamp((t-a)/(b-a)))**2
 const pulse=(period,start,duration,t)=>bell(start,start+duration,mod(t,period))
 const states={swim:'swimming',forage:'foraging',alert:'watching',rest:'resting',bound:'bounding',
-  run:'running',trot:'trotting',walk:'walking',idle:'idle'}
+  run:'running',trot:'trotting',walk:'walking',idle:'idle',shake:'shaking'}
 const labels={swimming:'Swimming',digging:'Digging',foraging:'Foraging',watching:'Alert',
-  resting:'Resting',bounding:'Bounding',running:'Running',trotting:'Trotting',walking:'Walking',idle:'Idle'}
+  resting:'Resting',bounding:'Bounding',running:'Running',trotting:'Trotting',walking:'Walking',idle:'Idle',
+  shaking:'Shaking'}
+
+// Dry-off shake: roll rate in Hz, wind-up, roll and bout seconds, then peak
+// head roll. These are authored values, not measurements. Heavier animals
+// roll slower, and every rate keeps five or more 30 Hz samples per cycle.
+const shakes={
+  badger:[3.4,.27,1.3,5.4,.3],otter:[3.9,.25,1.3,5,.44],
+  'pine-marten':[4.4,.21,1.05,4.4,.4],'stone-marten':[4.5,.2,1,4.3,.4],
+  polecat:[4.8,.19,1,4.1,.38],stoat:[5.2,.17,.85,3.7,.35],'least-weasel':[5.6,.15,.75,3.4,.33]
+}
+const lead=.35
+// One bout at local time x: a small counter-turn, then a damped roll that
+// reaches exact zero. `extra` lets loose parts ring out a little longer.
+function wring(m,x,extra=0){
+  if(!m)return 0
+  const d=m[2]+extra,y=x-m[1]
+  if(x<=0||y>=d)return 0
+  return m[4]*(y<0?-.22*bell(0,m[1],x):
+    sin(TAU*m[0]*y)*smooth(0,.25/m[0],y)*exp(-1.15*y/d)*(1-smooth(.62*d,d,y)))
+}
 
 // Distance column, period ratio, front/hind contact fractions, peak lift,
 // then touchdown times for left/right fore and left/right hind.
@@ -69,6 +89,15 @@ export function makeMustelid({model,ground=makeSurface(),water=ground,path,activ
     const gait=swim?cycles.swim:cycles[mode],bound=mode==='bound',run=mode==='run'
     const rest=mode==='rest'?1:0,feed=mode==='forage'?1:0,dig=feed&&brock
     const watch=mode==='alert'?1:clamp(frame.alarm??0)
+    // The roll travels from the head to the hips in 0.6 of a cycle while
+    // the root, heading and planted paws stay where the host put them.
+    const wet=mode==='shake'&&!swim?shakes[key]:null
+    const since=wet?mod(t+phase*wet[3]/TAU,wet[3])-lead:0
+    const lag=wet?.6/wet[0]:0
+    const brace=wet?smooth(0,wet[1],since)*(1-smooth(wet[1]+.7*wet[2],wet[1]+wet[2]+lag,since)):0
+    const rollHead=wring(wet,since),rollNeck=.7*wring(wet,since-.12*lag)
+    const rollRib=.4*wring(wet,since-.4*lag),rollMid=.5*wring(wet,since-.7*lag)
+    const rollHip=.34*wring(wet,since-lag)
     const pace=gait?motion[0]*gait[1]:1
     const period=frame.strideSeconds>0?frame.strideSeconds:loopSeconds?
       loopSeconds/max(1,round(loopSeconds/pace)):pace
@@ -104,7 +133,7 @@ export function makeMustelid({model,ground=makeSurface(),water=ground,path,activ
     const rise=H*(bound?.243:run?.111:.046)*airborne*power
     const flex=(brock?.115:otter?.189:.263)*tuck
     const bodyH=H*(1-(brock?.314:otter?.251:small?.312:.416)*rest-
-      (brock?.157:otter?.068:.119)*feed+.016*breathe+
+      (brock?.157:otter?.068:.119)*feed-.034*brace+.016*breathe+
       gaitPower*((mode==='trot'?.047:.022)*cos(beat*2-2.37))+.081*tuck)+rise
     const height=swim?-H*(.262+.728*clamp(frame.submerged??0))+H*((.032*sin(beat)+.016*sin(beat*2+.7))*power+.008*breathe):bodyH
     pose.position.addScaledVector(pose.up,height)
@@ -112,7 +141,7 @@ export function makeMustelid({model,ground=makeSurface(),water=ground,path,activ
     pose.gait=mode
     pose.rise=rise
     pose.flight=airborne*power
-    pose.state=dig?'digging':mode==='walk'&&!power?'idle':states[mode]
+    pose.state=dig?'digging':mode==='walk'&&!power?'idle':mode==='shake'&&swim?'swimming':states[mode]
     pose.action=labels[pose.state]
 
     // Measured in profile, a foraging badger lifts its nose, checks,
@@ -136,21 +165,21 @@ export function makeMustelid({model,ground=makeSurface(),water=ground,path,activ
     mid.copy(hip).lerp(rib,.5)
     mid.y+=H*(.014*breathe+.277*tuck+(swim?.084*sin(beat*2):0))
     const slope=atan2(rib.y-hip.y,rib.x-hip.x)-atan2(chest.y-hips.y,spanX)
-    delta(0,hips,hip,twist*.42,-twist,slope*.723+.589*flex)
-    delta(1,spine,mid,0,-twist*.72,slope,size.set(1-flex*.857,1+.013*breathe,1+.02*breathe))
-    delta(2,chest,rib,-twist*.55,twist*.35,slope*.731-.654*flex)
+    delta(0,hips,hip,twist*.42+rollHip,-twist,slope*.723+.589*flex)
+    delta(1,spine,mid,rollMid,-twist*.72,slope,size.set(1-flex*.857,1+.013*breathe,1+.02*breathe))
+    delta(2,chest,rib,-twist*.55+rollRib,twist*.35,slope*.731-.654*flex)
 
     const inspect=.097*sin(t*1.243+phase)+.073*sin(t*.71-.3)
-    const look=frame.lookYaw??inspect*(1-.37*scan-.76*rest)+(swim?.058*sin(beat):0)
+    const look=frame.lookYaw??inspect*(1-.37*scan-.76*rest)*(1-.8*brace)+(swim?.058*sin(beat):0)
     const sniff=.5+.5*sin(t*(small?7.891:4.71)+phase)
     const dip=clamp(frame.lookDown??feed)
     const rearView=brock&&mode==='alert'?1-scan:0
     const gather=(brock?.121:.168)*gaitPower*cos(beat-1.11)
     skull.copy(head).add(q.subVectors(rib,chest))
     skull.x+=H*(.037*scan-.046*rest+.031*gather-.062*rearView)
-    skull.y+=H*(.043*breathe+.044*wave*gaitPower+.13*scan-.116*rest-.219*tuck)
+    skull.y+=H*(.043*breathe+.044*wave*gaitPower+.13*scan-.116*rest-.219*tuck-.052*brace)
     skull.z-=H*(.391*sin(look)+.021*sin(t*3.8+phase))
-    let gaze=(brock?-.124:-.076)+.028*sin(3.21*t+phase)+.084*gather+.121*scan-.151*rest
+    let gaze=(brock?-.124:-.076)+.028*sin(3.21*t+phase)+.084*gather+.121*scan-.151*rest-.11*brace
     if(swim){
       skull.y+=H*(.131-.021*sin(beat)-.21*dip)
       gaze=.024+.029*sin(beat-1.12)-.719*dip+.18*scan
@@ -171,12 +200,14 @@ export function makeMustelid({model,ground=makeSurface(),water=ground,path,activ
     scruff.lerp(q.copy(neck).add(temp.subVectors(rib,chest)),.512)
     scruff.addScaledVector(temp.subVectors(skull,head),.488)
     const lean=atan2(skull.y-rib.y,skull.x-rib.x)-atan2(head.y-chest.y,head.x-chest.x)
-    delta(3,neck,scruff,0,look*.49,lean*.816)
-    delta(4,head,skull,.041*sin(t*.907+phase),look,gaze)
-    const blink=max(.978*rest,.969*pulse(4.87,.11+phase,.19,t),.943*pulse(7.11,3.02+phase,.16,t))
+    delta(3,neck,scruff,rollNeck,look*.49,lean*.816)
+    delta(4,head,skull,.041*sin(t*.907+phase)+rollHead,look,gaze)
+    const blink=max(.978*rest,.9*brace,.969*pulse(4.87,.11+phase,.19,t),.943*pulse(7.11,3.02+phase,.16,t))
+    // Ears trail the skull by a quarter cycle and ring out after it stops.
+    const flop=wet?(brock?.4:marten?.75:.55)*(wring(wet,since-.25/wet[0]-.012,1.6/wet[0])-rollHead):0
     for(let i=0;i<2;i++){
       const side=i?1:-1,twitch=pulse(4.33,.12+i*1.55+phase,.3,t)
-      delta(5+i,ears[i],ears[i],-side*(.04+.261*twitch+.108*scan+(swim?.28:0)),
+      delta(5+i,ears[i],ears[i],flop-side*(.04+.261*twitch+.108*scan+.2*brace+(swim?.28:0)),
         -.23*look+side*.214*twitch,.078*sin(t*1.4+i)-.113*rest).premultiply(skin[4])
       q.copy(eyes[i]);q.y-=eyeH*.279*blink
       delta(7+i,eyes[i],q,0,0,0,size.set(1,1-.962*blink,1)).premultiply(skin[4])
@@ -191,7 +222,8 @@ export function makeMustelid({model,ground=makeSurface(),water=ground,path,activ
       const pitch=swim?-.097+.095*sin(beat-u*2.83):
         quiet+.058*sin(t*1.117-u*2.137+phase)+.288*spring*sin(beat-2.4*u)+.149*spring+.219*scan+.056*feed
       const yaw=swim?.419*sin(beat-u*3.59):(marten?.312:otter?.238:.16)*sin(t*2.412-u*3.414+phase)+
-        .129*spring*sin(beat-2.112*u)+(rest?1.48*max(.093,u*1.75):0)
+        .129*spring*sin(beat-2.112*u)+(rest?1.48*max(.093,u*1.75):0)+
+        (wet?(otter?.5:brock?.7:1)*(.45+.85*u)*wring(wet,since-lag*(1+.9*u),.3/wet[0]):0)
       next.set(-cos(yaw)*cos(pitch),sin(pitch),sin(yaw)*cos(pitch)).multiplyScalar(link).add(tip)
       if(!swim){
         const radius=otter?.397-.282*u:marten?.302:brock?.231:.192

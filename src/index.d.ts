@@ -978,7 +978,7 @@ export type HoofActivityFor<K extends AnimalSpeciesKey> = HoofActivity
   | (K extends 'wild-boar' | 'wild-sow' | 'boar-piglet' | 'pig' | 'saddleback-pig' | 'piglet' ? 'root' : never)
   | (K extends 'fallow-deer' | 'fallow-doe' ? 'pronk' : never)
   | (K extends 'red-deer' ? 'roar' : never)
-export type ProwlActivity = 'walk' | 'trot' | 'run' | 'bound' | 'forage' | 'alert' | 'idle' | 'rest'
+export type ProwlActivity = 'walk' | 'trot' | 'run' | 'bound' | 'forage' | 'alert' | 'idle' | 'rest' | 'shake'
 export type ProwlActivityFor<K extends AnimalSpeciesKey> = ProwlActivity | (K extends 'otter' ? 'swim' : never)
 export type WoodlandBoundActivity = 'idle' | 'alert' | 'forage' | 'bound' | 'run'
 export type HedgehogActivity = 'walk' | 'forage' | 'idle' | 'curl'

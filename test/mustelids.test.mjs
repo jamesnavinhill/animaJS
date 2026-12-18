@@ -93,7 +93,7 @@ test('badger face and stoat tail keep their field marks through simplification',
 
 test('action samples are repeatable, finite and articulate their own poses', () => {
   assert.deepEqual(mustelidActions,
-    ['walk', 'trot', 'run', 'bound', 'forage', 'alert', 'idle', 'rest', 'swim'])
+    ['walk', 'trot', 'run', 'bound', 'forage', 'alert', 'idle', 'rest', 'swim', 'shake'])
   for (const key of keys) {
     const model = modelFor(key)
     const sample = makeMustelid({ model, phase: 0.37 })
@@ -343,5 +343,91 @@ test('a bound crosses suspension continuously, and all rolling toes keep their s
       if(gait==='bound')assert.ok(flight>53,key+' missing suspended phase')
       if(gait==='walk')assert.equal(flight,0)
     }
+  }
+})
+
+test('a dry-off shake rolls from head to tail, damps and settles on planted paws', () => {
+  const hz = 240, Z = new Vector3(0, 0, 1), back = new Vector3(-1, 0, 0), d = new Vector3()
+  const slope = makeSurface({ height: (x, z) => 0.12 * x + 0.05 * z })
+  const rollOf = m => Math.asin(d.copy(Z).transformDirection(m).y)
+  const earOf = pose => {
+    const inverse = pose.skin[4].clone().invert()
+    return (rollOf(inverse.clone().multiply(pose.skin[5])) + rollOf(inverse.multiply(pose.skin[6]))) / 2
+  }
+  const peakOf = list => Math.max(...list.map(Math.abs))
+  const onset = list => list.findIndex(x => Math.abs(x) > 0.5 * peakOf(list))
+  const gap = (a, b) => Math.max(...a.flatMap((m, i) => m.elements.map((x, j) => Math.abs(x - b[i].elements[j]))))
+  const bouts = {}
+  for (const key of keys) {
+    const model = modelFor(key)
+    const shake = makeMustelid({ model, ground: slope }), idle = makeMustelid({ model, ground: slope })
+    const head = [], rib = [], hip = [], tail = [], ear = []
+    const station = []
+    for (let i = 0; i <= 3.3 * hz; i++) {
+      const a = shake({ seconds: i / hz, gait: 'shake', heading: 0.6 })
+      const b = idle({ seconds: i / hz, gait: 'idle', heading: 0.6 })
+      assert.equal(a.state, 'shaking')
+      assert.equal(a.action, 'Shaking')
+      assert.ok(a.forward.distanceTo(b.forward) < 1e-12 && a.up.distanceTo(b.up) < 1e-12,
+        key + ' keeps the root heading and ground normal')
+      // The shake may lower the body along the ground normal; only tangential drift counts as travel.
+      assert.ok(d.subVectors(a.position, b.position).projectOnPlane(a.up).length() < 1e-12,
+        key + ' root does not travel')
+      assert.equal(a.paws.length, 4, key + ' has four paws')
+      a.paws.forEach((paw, j) => {
+        if (!i) station.push(paw.position.clone())
+        assert.equal(paw.planted, true, key + ' paw ' + j + ' is planted at ' + i)
+        assert.equal(paw.planted, b.paws[j].planted, key + ' paw contact ' + j)
+        assert.ok(paw.position.distanceTo(station[j]) < 1e-9 && paw.toe.distanceTo(b.paws[j].toe) < 1e-9,
+          key + ' paw ' + j + ' slid at ' + i)
+        assert.ok(paw.up.distanceTo(b.paws[j].up) < 1e-12, key + ' paw normal ' + j)
+      })
+      head.push(rollOf(a.skin[4]) - rollOf(b.skin[4]))
+      rib.push(rollOf(a.skin[2]) - rollOf(b.skin[2]))
+      hip.push(rollOf(a.skin[0]) - rollOf(b.skin[0]))
+      tail.push(Math.asin(d.copy(back).transformDirection(a.skin[17]).z) -
+        Math.asin(d.copy(back).transformDirection(b.skin[17]).z))
+      ear.push(earOf(a) - earOf(b))
+      if (i === 720 || i === 790) assert.ok(gap(a.skin, b.skin) < 1e-12,
+        key + ' returns to the idle pose between bouts')
+    }
+    const peak = peakOf(head)
+    assert.ok(peak > 0.25 && peak < 0.5, key + ' head roll ' + peak)
+    assert.ok(peakOf(hip) > 0.06 && peakOf(hip) < 0.5 * peak, key + ' hips roll less than the head')
+    assert.ok(peakOf(tail) > 0.1, key + ' tail whips')
+    assert.ok(Math.max(...head.slice(1).map((x, i) => Math.abs(x - head[i]))) < 0.12, key + ' rolls continuously')
+
+    const start = onset(head), sign = Math.sign(head[start])
+    assert.ok(onset(rib) > start && onset(hip) > onset(rib), key + ' roll reaches shoulders, then hips')
+    assert.ok(onset(hip) - start > 0.08 * hz, key + ' hips trail the head')
+    assert.ok(onset(tail) - onset(hip) > 0.05 * hz, key + ' tail trails the hips')
+    const windUp = Math.max(...head.slice(0, start).map(x => -sign * x))
+    assert.ok(windUp > 0.03 && windUp < 0.3 * peak, key + ' winds up against the first swing')
+
+    const first = head.findIndex(x => Math.abs(x) > 0.02)
+    const last = head.findLastIndex(x => Math.abs(x) > 0.02)
+    const top = head.findIndex(x => Math.abs(x) === peak)
+    assert.ok(top < first + 0.5 * (last - first), key + ' peaks early')
+    assert.ok(peakOf(head.slice(Math.ceil(first + 0.7 * (last - first)))) < 0.6 * peak, key + ' damps')
+    const still = head.findLastIndex(x => Math.abs(x) > 1e-4) + 2
+    assert.ok(peakOf(ear.slice(still)) > 0.01, key + ' ears ring out after the skull stops')
+    assert.ok(peakOf(head.filter((_, i) => i % 8 === 0)) > 0.75 * peak, key + ' reads at 30 Hz')
+    bouts[key] = last - first
+
+    const sought = shake({ seconds: 0.9, gait: 'shake', heading: 0.6 }).skin.map(m => m.toArray())
+    const fresh = makeMustelid({ model, ground: slope })({ seconds: 0.9, gait: 'shake', heading: 0.6 })
+    assert.deepEqual(fresh.skin.map(m => m.toArray()), sought, key + ' is the same when sought')
+  }
+  assert.ok(bouts.badger > 1.3 * bouts['least-weasel'], 'a badger shakes longer than a least weasel')
+
+  const otter = modelFor('otter')
+  const wet = makeMustelid({ model: otter }), afloat = makeMustelid({ model: otter })
+  for (const seconds of [0.5, 0.9, 1.4]) {
+    const a = wet({ seconds, gait: 'shake', afloat: true, submerged: 0.4 })
+    const b = afloat({ seconds, gait: 'idle', afloat: true, submerged: 0.4 })
+    assert.equal(a.state, 'swimming')
+    assert.ok(a.paws.every(p => !p.planted), 'an afloat otter claims no ground contact')
+    assert.ok(gap(a.skin, b.skin) < 1e-12 && Math.abs(a.position.y - b.position.y) < 1e-12,
+      'an afloat otter keeps paddling instead of shaking')
   }
 })

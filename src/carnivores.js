@@ -262,14 +262,16 @@ export function makeCarnivore({model,ground=makeSurface(),path,activity='walk',p
     if(washing) {
       const [a,b,c,d]=legs[1]
       const swing=.143+.049*pull-.091*pause
-      const raise=.671+.051*pull+.026*wash-.122*pause
+      const raise=.605+.051*pull+.026*wash-.122*pause
       armA.copy(a).applyMatrix4(skin[2])
       armA.x+=.048*H
       armA.y+=.057*H
       armA.z+=.038*H
       armB.set(sin(swing),-cos(swing),.154).setLength(a.distanceTo(b)).add(armA)
       armC.set(cos(raise),sin(raise),-.025).setLength(b.distanceTo(c)).add(armB)
-      armD.set(.549+.042*wash,-.791,-.261).setLength(c.distanceTo(d)).add(armC)
+      // Share the curl between the wrist and the toes so the heel
+      // clears the forearm even on a broad, long-haired paw.
+      armD.set(.581+.042*wash,-.761,-.247).setLength(c.distanceTo(d)).add(armC)
     }
     const search=sin(1.37*time+phase)*0.43+0.57*sin(0.82*time-0.24)
     const interest=jumping?1-airborne:1-weight
@@ -280,7 +282,7 @@ export function makeCarnivore({model,ground=makeSurface(),path,activity='walk',p
       const sweep=licks<3?smooth(.09,.64,stroke)*(1-smooth(.64,1,stroke)):0
       target.copy(armC).lerp(armD,.439+.261*sweep)
       target.x+=.069*H
-      target.y+=H*(.062+.094*(1-wash)+.154*pause)
+      target.y+=H*(.082+.094*(1-wash)+.154*pause)
       target.z-=.043*H
       const gaze=-.639-.127*wash+.096*pause+.024*cos(TAU*licks*.5)
       delta(4,nose,target,-.129+.046*pull,look,gaze)
@@ -466,7 +468,7 @@ export function makeCarnivore({model,ground=makeSurface(),path,activity='walk',p
           planted=false
         }else if(washing&&i===1) {
           D.copy(armD)
-          roll=-.549-.07*wash
+          roll=-.462-.063*wash
           toeHeading.copy(pose.forward).addScaledVector(pose.across,-.369).normalize()
           planted=false
         }else if(groom&&i===1) {

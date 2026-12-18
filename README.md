@@ -23,6 +23,12 @@ A foal catches up with its mother. A kestrel dives for a vole. At dusk, small gr
 
 animaJS brings wildlife to Three.js. Place a single animal on your terrain, or give a population food, cover and somewhere to sleep. The same rigs work on flat ground, moving surfaces and spherical worlds.
 
+## Version 0.5.1
+
+Seven mustelids now have a grounded `shake` action. Eight hares, rabbits and squirrels turn their ears toward timed cues before their heads follow. These motions are authored procedural animation. Cat paw deformation and close-detail grooming have also been refined.
+
+Known visual issues for the next animation pass include baked whisker geometry overlapping close-detail whiskers and neck twisting in some cat poses.
+
 ## Animals in motion
 
 <p align="center">

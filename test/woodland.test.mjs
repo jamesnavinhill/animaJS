@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3 } from 'three'
+import { Box3, Euler, Matrix4, Vector3 } from 'three'
 import { buildWoodland } from '../tools/woodland.mjs'
 import { makeWoodland, woodlandGaits } from '../src/woodland.js'
 import { makeSurface } from '../src/frame.js'
@@ -20,6 +20,16 @@ function makeModel(key,far=false){
   cache.set(key+far,result)
   return result
 }
+
+test('alert hare ears stay continuous when the cue side changes',()=>{
+  const sample=makeWoodland({model:makeModel('brown-hare'),activity:'alert',phase:0})
+  const edge=6.4*(2-.31),eps=1e-7
+  const a=sample({seconds:edge-eps}).skin.map(m=>m.toArray())
+  const b=sample({seconds:edge+eps}).skin.map(m=>m.toArray())
+  let peak=0
+  for(let i=0;i<a.length;i++)for(let j=0;j<16;j++)peak=Math.max(peak,Math.abs(a[i][j]-b[i][j]))
+  assert.ok(peak<1e-4,`skin (including both ears) jumps by ${peak} at the cue boundary`)
+})
 
 test('woodland builders return matching metre-scale near and far rigs within budget',()=>{
   for(const key of keys){
@@ -138,6 +148,66 @@ test('the rabbit rolls over the same toe print and loads the ankle before a pair
   assert.ok(shallow>12&&shallow<23,'loaded foot '+shallow)
   assert.ok(loaded>51&&loaded<83,'ankle at 38% stance '+loaded)
   assert.ok(released>110&&released<135,'foot at toe-off '+released)
+})
+
+test('alert hoppers hear a cue, turn ears before the head, pause and leave host yaw alone',()=>{
+  const turn=(m,axis='y')=>new Euler().setFromRotationMatrix(m,'YXZ')[axis]
+  const ear=(pose,i)=>turn(new Matrix4().copy(pose.skin[4]).invert().multiply(pose.skin[5+i]))
+  const leaders=['brown-hare','mountain-hare','wild-rabbit','domestic-rabbit'],rate=60,gap=Math.round(.08*rate)
+  const reach={}
+  for(const key of keys.filter(k=>k!=='hedgehog')){
+    const model=makeModel(key),H=-model.foot,young=key==='leveret'||key==='rabbit-kit'
+    const free=makeWoodland({model,activity:'alert',phase:.37})
+    const held=makeWoodland({model,activity:'alert',phase:.37})
+    const twin=makeWoodland({model,activity:'alert',phase:2.1})
+    const nose=new Vector3(...model.anchors.nose),tip=new Vector3(),last=new Vector3()
+    const limit=4.5*(nose.distanceTo(new Vector3(...model.anchors.chest))+H)
+    const spreads=[],feet=[]
+    let peak=0,fastest=0,run=0,pause=0,apart=0,armed=false,onsets=0,cocked=0,widest=0,before=0
+    for(let i=0;i<=rate*30;i++){
+      const seconds=i/rate,a=free({seconds}),yaw=turn(a.skin[4])
+      cocked=Math.max(cocked,Math.abs(turn(a.skin[4],'x')-.138*yaw))
+      tip.copy(nose).applyMatrix4(a.skin[9])
+      if(i)assert.ok(tip.distanceTo(last)*rate<limit,key+' nose jumps at '+seconds)
+      last.copy(tip)
+      for(const j of [2,3]){
+        assert.ok(a.paws[j].planted,key+' hind paw contact')
+        if(!i)feet.push(a.paws[j].position.clone())
+        else assert.ok(a.paws[j].position.distanceTo(feet[j-2])<1e-9,key+' hind paw slid at '+seconds)
+      }
+      const ears=[ear(a,0),ear(a,1)],b=held({seconds,lookYaw:0})
+      assert.ok(Math.abs(turn(b.skin[4]))<1e-9,key+' host lookYaw overridden at '+seconds)
+      const spread=Math.max(...[0,1].map(j=>Math.abs(ears[j]-ear(b,j))))
+      spreads.push(spread)
+      widest=Math.max(widest,spread)
+      apart=Math.max(apart,Math.abs(yaw-turn(twin({seconds}).skin[4])))
+      peak=Math.max(peak,Math.abs(yaw))
+      const speed=i?Math.abs(yaw-before)*rate:0
+      fastest=Math.max(fastest,speed)
+      run=speed<.1&&Math.abs(yaw)>.08?run+1/rate:0
+      pause=Math.max(pause,run)
+      if(Math.abs(yaw)<.02)armed=true
+      else if(armed&&Math.abs(yaw)>.04){
+        armed=false
+        if(leaders.includes(key)&&i>gap){
+          assert.ok(spreads[i-gap]>.04,key+' ears did not lead the head at '+seconds)
+          onsets++
+        }
+      }
+      before=yaw
+    }
+    reach[key]=widest
+    assert.ok(fastest<4.5,key+' head snaps at '+fastest+' rad/s')
+    assert.ok(apart>.1,key+' alert cues are synchronised across phases')
+    if(leaders.includes(key))assert.ok(onsets>0,key+' no measurable cue onset')
+    if(young)assert.ok(peak<.45,key+' young turn is not restrained: '+peak)
+    else assert.ok(pause>(key==='red-squirrel'?.3:.55),key+' oriented pause '+pause)
+    if(key==='red-squirrel')assert.ok(cocked>.05,'squirrel cocks its head while frozen')
+    else assert.ok(cocked<1e-9,key+' head roll follows yaw only')
+    const fresh=makeWoodland({model,activity:'alert',phase:.37})({seconds:17.23}).skin.map(m=>m.toArray())
+    assert.deepEqual(free({seconds:17.23}).skin.map(m=>m.toArray()),fresh,key+' alert sampling depends on history')
+  }
+  assert.ok(reach['lop-rabbit']<.45*reach['wild-rabbit'],'lop ears stay low and hanging')
 })
 
 test('the hind chain does not invert at full reach or at the end of recovery',()=>{

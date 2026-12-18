@@ -81,6 +81,50 @@ function edgeStretch(model,include=()=>true) {
   }
 }
 
+test('the Persian forepaws follow their own limb below the wrist at both resolutions',async () => {
+  const library=await readPair('persian-cat')
+  const cat=library.get('persian-cat')
+  try {
+    for(const model of [cat,cat.distant]) {
+      const {position,skinWeight,skinIndex}=model.parts[0].geo.attributes
+      const wrist=model.anchors.legs[1][2][1],H=-model.foot
+      const seen=[0,0]
+      for(let i=0;i<position.count;i++){
+        if(position.getY(i)>wrist-.032*H||position.getX(i)<.24*H)continue
+        const side=Number(position.getZ(i)>0)
+        seen[side]++
+        const start=18+4*side
+        for(let j=0;j<4;j++) {
+          if(!skinWeight.getComponent(i,j))continue
+          const bone=skinIndex.getComponent(i,j)
+          assert.ok(bone>=start&&bone<start+4,'forepaw pulled by joint '+bone)
+        }
+      }
+      assert.ok(seen.every(n=>n>10))
+    }
+  } finally { disposeInsectLibrary(library) }
+})
+
+test('the Norwegian Forest Cat’s jaw cannot lift its chest fur',async () => {
+  const cat='norwegian-forest-cat',library=await readPair(cat)
+  try {
+    for(const model of [library.get(cat),library.get(cat).distant]) {
+      const {position,skinWeight,skinIndex}=model.parts[0].geo.attributes
+      let chest=0,chin=0
+      for(let i=0;i<position.count;i++){
+        const bib=position.getY(i)<0&&position.getX(i)>model.anchors.neck[0]
+        if(bib)chest++
+        for(let j=0;j<4;j++) {
+          if(skinIndex.getComponent(i,j)!==9||!skinWeight.getComponent(i,j))continue
+          assert.ok(!bib,'jaw weight below the throat')
+          chin++
+        }
+      }
+      assert.ok(chest>10&&chin>0,'check the chest and preserve jaw articulation')
+    }
+  } finally { disposeInsectLibrary(library) }
+})
+
 test('a moving poll cannot pull a flap of chest skin between the front legs',async () => {
   const library=await readPair('horse')
   const horse=library.get('horse')

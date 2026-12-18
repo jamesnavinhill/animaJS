@@ -121,10 +121,11 @@ function profile(model) {
   const {key,span,anchors:m}=model
   const kind=wool.has(m.type)?'fleece':silk.has(m.type)||key.startsWith('siamese-')?'short':
     key==='pig'||key==='piglet'||key==='saddleback-pig'?'hide':'fur'
-  const tileSize=kind==='fleece'?.187:kind==='short'?.222:kind==='hide'?.164:.153
+  const longhair=key.startsWith('persian-')||key.startsWith('norwegian-')
+  const tileSize=longhair?.079:kind==='fleece'?.187:kind==='short'?.222:kind==='hide'?.164:.153
   const roughness=kind==='fleece'?.933:kind==='short'?.661:kind==='hide'?.721:.808
-  const strength=kind==='fleece'?.594:kind==='short'?.47:kind==='hide'?.394:.582
-  return {kind,strength,roughness,tileSize:min(tileSize,span*.282)}
+  const strength=longhair?.364:kind==='fleece'?.594:kind==='short'?.47:kind==='hide'?.394:.582
+  return {kind,strength,roughness,longhair,tileSize:min(tileSize,span*.282)}
 }
 
 function release(key,set) {
@@ -139,7 +140,7 @@ function release(key,set) {
 // Choose a non-grazing projection per triangle instead of stretching
 // one planar map across the brisket and muzzle. Split only vertices
 // shared by different projections. Keep the opaque coat in one draw.
-function charts(geo,cx,cy,angle,inv,scale,tip) {
+function charts(geo,cx,cy,angle,inv,scale,tip,longhair) {
   const {position:p,normal:n,skinIndex:ids}=geo.attributes
   const ca=cos(angle),sa=sin(angle)
   const src=geo.index.array,count=p.count
@@ -166,7 +167,12 @@ function charts(geo,cx,cy,angle,inv,scale,tip) {
     const dy=p.getY(a)+p.getY(b)+p.getY(c)-3*cy
     const head=(dx*ca+dy*sa)*inv>.052&&Math.abs(dy*ca-dx*sa)*inv<.377
     if(head){const u=x*ca+y*sa;y=y*ca-x*sa;x=u}
-    const axis=(head?3:0)+(z>=Math.abs(x)&&z>=Math.abs(y)?1:Math.abs(y)>Math.abs(x)?2:3)
+    const plane=z>=Math.abs(x)&&z>=Math.abs(y)?1:Math.abs(y)>Math.abs(x)?2:3
+    // On the sides of long-haired legs, run the grain down to the
+    // wrist. Split only at the chart boundary, never within a triangle.
+    const j=ids.getX(a)
+    const leg=longhair&&j>=18&&j<34&&(j-18)%4!==3
+    const axis=leg&&plane===1?7:(head?3:0)+plane
     index[i]=include(a,axis)
     index[i+1]=include(b,axis)
     index[i+2]=include(c,axis)
@@ -176,14 +182,15 @@ function charts(geo,cx,cy,angle,inv,scale,tip) {
   for(const [key,i] of split)which[i]=key%8
   const uv=new BufferAttribute(new Float32Array(total*2),2)
   for(let j=0;j<total;j++) {
-    const i=j<count?j:extra[j-count],axis=which[j],plane=axis>3?axis-3:axis
+    const i=j<count?j:extra[j-count],axis=which[j]
+    const head=axis>3&&axis<7,plane=head?axis-3:axis
     const bone=ids.getX(i)
     const smoothPatch=bone===7||bone===8||bone===9||bone===4&&p.getX(i)>tip
     const s=scale*(smoothPatch?.0001:axis>3?1.713:1)
     let x=(p.getX(i)-cx)*s,y=(p.getY(i)-cy)*s
-    if(axis>3){const u=x*ca+y*sa;y=y*ca-x*sa;x=u}
+    if(head){const u=x*ca+y*sa;y=y*ca-x*sa;x=u}
     const z=p.getZ(i)*s
-    const u=plane===3?y:x,v=plane===1?y:z
+    const u=axis===7?-y:plane===3?y:x,v=axis===7?x:plane===1?y:z
     const warp=.048*sin(u*3.86+v*.697)+.036*cos(u*1.41+1.331*v)
     uv.setXY(j,u+.017*sin(4.79*v),v+warp-(axis===1?.213:.017)*u)
   }
@@ -207,7 +214,7 @@ function charts(geo,cx,cy,angle,inv,scale,tip) {
 export function groom(part,model,hoof,options={}) {
   const geo=part.geo,{position:p,skinIndex:id,skinWeight:w,normal:n}=geo.attributes
   const m=model.anchors
-  const {kind,strength,roughness,tileSize}=profile(model)
+  const {kind,strength,roughness,longhair,tileSize}=profile(model)
   const scale=1/(options.tileSize??tileSize)
   const inv=1/model.span
   const uv1=new BufferAttribute(new Uint16Array(p.count*2),2,true)
@@ -234,7 +241,7 @@ export function groom(part,model,hoof,options={}) {
     uv1.setXY(i,(.5+63*r)/64,.5)
   }
   geo.setAttribute('uv1',uv1)
-  charts(geo,cx,cy,angle,inv,scale,tip)
+  charts(geo,cx,cy,angle,inv,scale,tip,longhair)
   return finish(part,kind,options,strength)
 }
 

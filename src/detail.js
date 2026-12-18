@@ -29,7 +29,10 @@ function fibers(part,model,amount) {
   const swimmer=animalSpecies[model.key]?.pack==='riverbank'||model.key==='otter'
   const persian=model.key.startsWith('persian-'),forest=model.key.startsWith('norwegian-')
   const longhair=persian||forest,siam=model.key.startsWith('siamese-')
-  const bodyLength=persian?.044:forest?.031:siam?.0051:swimmer?.0043:hog?.0039:horse?.0048:wool?.0144:hooved?.0086:stride?.0092:.011
+  const cat=stride&&/(cat|kitten|lynx)$/.test(model.key)
+  const chestFur=(id,x,y)=>longhair&&id>=2&&id<=4&&x>model.anchors.head[0]-.048*size&&
+    y<model.anchors.jaw[1]-.015*size&&y>model.foot*.314
+  const bodyLength=persian?.033:forest?.0265:siam?.0051:swimmer?.0043:hog?.0039:horse?.0048:wool?.0144:hooved?.0086:stride?.0092:.011
   const count=p.count,nt=part.triangles
   const A=new Vector3(),B=new Vector3(),C=new Vector3(),N=new Vector3(),D=new Vector3()
   const across=new Vector3(),tip=new Vector3(),tint=new Vector3()
@@ -45,15 +48,23 @@ function fibers(part,model,amount) {
     const bone=a.skinIndex?.getX(u)
     const face=facial||skinned&&bone===4
     const front=(A.x+B.x+C.x)/3
+    // The backs of feline paws have short fur down to the toes.
+    // Leave the pads and the plane of ground contact clear.
+    const paw=cat&&bone>=18&&bone<34&&(bone-18)%4>=2
+    const velvet=paw&&A.y+B.y+C.y>3*(model.foot+.002*size)&&
+      n.getY(u)+n.getY(v)+n.getY(w)>-1.08
     // Keep eyes, hard bills, whiskers, webbing, soles and spine tips clear.
     const muzzle=hooved&&bone===4&&a.skinIndex.getY(u)===13&&a.skinWeight.getY(u)>.117
     const bare=swimmer&&model.key!=='otter'&&bone>=10&&bone<18
     const orbital=bird&&face&&front>-.009*size
     const soft=!orbital&&!bare&&(!bat||bone===0)&&(!hooved||bone!==12&&bone!==13&&!muzzle&&bone<34)&&(!skinned||bone<5||bone>=10&&bone<18&&!hedgehog||
-      bone>=18&&(bone-18)%4<2)&&(!bird||!face||front<size*0.069)&&
+      bone>=18&&(bone-18)%4<2||velvet)&&(!bird||!face||front<size*0.069)&&
       (!face||!skinned||front<(model.anchors.head?.[0]??0)+size*(stride?.059:0.048))&&
       (!hedgehog||bone===4)&&c.getY(u)>0.0014&&c.getY(u)<0.978
-    if(soft)total+=B.sub(A).cross(C.sub(A)).length()*(face&&hooved?3.7:face&&stride?2.36:1)
+    if(soft){
+      const bib=chestFur(bone,front,(A.y+B.y+C.y)/3)
+      total+=B.sub(A).cross(C.sub(A)).length()*(bib?3.62:velvet||face&&hooved?3.7:face&&stride?2.36:1)
+    }
     area[i]=total
   }
   if(!(total>0))return part
@@ -127,9 +138,13 @@ function fibers(part,model,amount) {
     const primary=a.skinIndex?.getX(u)
     const small=facial||skinned&&primary===4
     const tuft=skinned&&primary>=10&&primary<18&&!hooved
-    const fringe=longhair?(small?.354:primary===3?1.128:primary>=18?.552:.956):small?stride?.351:.427:1
-    const length=size*(bird?.014:bat?.0045:tuft?longhair?.047:siam?.008:.017:bodyLength)*fringe*(.42+random()*.927)
-    const breadth=length*(bird?.178:longhair?.057:stride?.079:.098)*(.71+.38*random())
+    const leg=cat&&primary>=18&&primary<34
+    const distal=leg?min(1,max(0,(A.y/model.foot-.51)*2.21)):0
+    const bib=chestFur(primary,A.x,A.y)
+    const fringe=bib?(small?.46:.762):leg?1-(longhair?.801:.535)*distal:
+      longhair?(small?.39:primary===3?.944:1):small?stride?.351:.427:1
+    const length=size*(bird?.014:bat?.0045:tuft?longhair?.037:siam?.008:.017:bodyLength)*fringe*(.42+random()*.927)
+    const breadth=length*(bird?.178:bib?.032:longhair?.045:stride?.079:.098)*(.71+.38*random())
     const bend=0.11*sin(A.x*56/size+A.y*40/size)+0.13*(random()-0.5)
     if(bird){
       const throat=part.part==='neck'
@@ -138,14 +153,21 @@ function fibers(part,model,amount) {
       const throat=primary===3||primary===11
       const angle=small?-model.anchors.skullTilt:throat?.861:primary>=18?1.413:.304
       D.set(-Math.cos(angle),-sin(angle)+.181*N.y,bend).projectOnPlane(N)
+    }else if(leg){
+      const toes=distal*distal
+      D.set(-.21+toes*1.14,-1+.58*toes,bend).projectOnPlane(N)
+    }else if(bib){
+      D.set(small?-.218:.156,-1,bend+.607*A.z/max(.074*size,Math.abs(A.z)))
+      D.addScaledVector(N,-D.dot(N)*.665)
     }else if(longhair&&!tuft){
-      D.set(small?-.83:primary===3?-.396:-.639,-.938+.91*N.y,bend+.1*sin(A.x*114/size)+N.z*.121).projectOnPlane(N)
+      D.set(small?-.83:primary===3?-.32:-.56,-.938+.498*N.y,bend+.19*sin(A.x*114/size+A.y*40/size)+N.z*.26).projectOnPlane(N)
     }else D.set(-1,-0.23+0.158*N.y,bend).projectOnPlane(N)
     if(D.lengthSq()<1e-5) D.set(0,-1,bend).projectOnPlane(N)
     D.normalize()
     across.crossVectors(N,D).normalize()
     D.addScaledVector(across,bend)
-    tip.copy(A).addScaledVector(D,length).addScaledVector(N,length*(bird?0.17:stride?.179+.17*random():0.29+0.18*random()))
+    tip.copy(A).addScaledVector(D,length).addScaledVector(N,length*(bird?0.17:longhair?.161+.174*random():stride?.179+.17*random():0.29+0.18*random()))
+    if(leg)tip.y=max(model.foot,tip.y)
     const gain=(bird?0.74:hooved?.722:longhair?.837:stride?.746:0.59)+(bird?0.72:hooved?.623:longhair?.282:stride?.531:0.93)*random()
     if(bird) tint.addScalar(0.0027*random())
     const first=count+3*i
