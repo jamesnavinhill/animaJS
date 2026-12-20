@@ -14,6 +14,8 @@ export function gaitTransition(model,motion,actor) {
   const H=-model.foot
   const legs=limbs?anatomy.legs.map(chain=>chain.map(joint)):null
   const toes=limbs?legs.map(()=>new Vector3()):null
+  const pads=motion==='stride'
+  let stance=0,hold=-1,landing=-1
   const prev=[],mix=[],poseSolver=limbs?solver(mix):null
   const cut=new Vector3(),q=new Quaternion(),r=new Quaternion()
   const t=new Vector3(),u=new Vector3(),s=new Vector3(),v=new Vector3()
@@ -25,7 +27,11 @@ export function gaitTransition(model,motion,actor) {
     if(now<lastTime||now-lastTime>.124)start=-Infinity
     else if(last&&(gait!==next||wet!==afloat)) {
       for(let j=0;j<last.skin.length;j++) (prev[j]??=new Matrix4()).copy(last.skin[j])
-      if(limbs)for(let i=0;i<4;i++)toes[i].copy(last.paws[i].toe)
+      stance=0
+      if(limbs)for(let i=0;i<4;i++){
+        toes[i].copy(last.paws[i].toe)
+        if(last.paws[i].planted)stance|=1<<i
+      }
       start=now;fromHeight=height
       const eating=next==='graze'||next==='root'||next==='forage'
       span=eating?.427:next==='sleep'||next==='rest'?.693:next==='sit'?.376:
@@ -49,10 +55,17 @@ export function gaitTransition(model,motion,actor) {
     // During a handover the next clip can already have a different
     // support pattern. Give the relocating foot a short, low recovery arc.
     const delta=toes[i].distanceTo(paw.toe)/(H*actor.rigScale)
-    const transfer=smooth(0,min(span,.133),age)
-    const lift=smooth(.038,.41,delta)*.076*H*4*transfer*(1-transfer)
+    const duration=min(span,.133)
+    const late=hold===i,first=landing===i
+    const transfer=smooth(late?.48*duration:0,first?.34*duration:hold<0||late?duration:.48*duration,age)
+    const lift=first?0:smooth(.038,.41,delta)*(pads?.041:.076)*H*4*transfer*(1-transfer)
     cut.lerpVectors(toes[i],paw.toe,transfer).addScaledVector(pose.up,lift*actor.rigScale)
-    if(lift>.0001*H){
+    if(pads&&transfer<1){
+      // The incoming beat can put a different foot on the ground. Keep
+      // the outgoing support until release, including a blend interrupted
+      // by another gait change while a recovering paw is still in the air.
+      paw.planted=!!(stance&(1<<i))&&(transfer===0||paw.planted&&delta<.038)
+    }else if(lift>.0001*H){
       paw.planted=false
       if(paw.toeDown!=null)paw.toeDown=false
     }
@@ -100,6 +113,26 @@ export function gaitTransition(model,motion,actor) {
     for(let i=0;i<pose.skin.length;i++) {
       if(limbs&&i>=18&&i<34)mix[i]=pose.skin[i]
       else interpolate(pose.skin[i],i,k)
+    }
+    if(pads&&age===0){
+      // Carry weight on the closest outgoing contact as the others
+      // change station. Keep the existing flight phase of jumps.
+      hold=landing=-1
+      if(gait!=='jump'){
+        let best=Infinity
+        for(let i=0;i<4;i++)if(stance&(1<<i)){
+          const d=toes[i].distanceToSquared(pose.paws[i].toe)
+          if(d<best){best=d;hold=i}
+        }
+        // A stop can interrupt a suspended stride. Land the nearest
+        // available pad directly, without sending it up for another step.
+        if(!stance&&gait==='idle'){
+          for(let i=0;i<4;i++)if(pose.paws[i].planted){
+            const d=toes[i].distanceToSquared(pose.paws[i].toe)
+            if(d<best){best=d;landing=i}
+          }
+        }
+      }
     }
     if(limbs)for(let i=0;i<4;i++)leg(pose,i,k,age)
   }

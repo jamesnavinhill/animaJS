@@ -12,9 +12,9 @@ Choose a capacity close to the expected visible population. The optional batched
 
 ### File sizes
 
-The 84 standard GLBs total 214,862,576 bytes. The 42 distant files together total 13,650,200 bytes. A flock of farmland birds can start with one 376,804-byte file. File sizes, model counts and checksums are in the [core](../assets/insects.json), [extended](../assets/extended.json) and [wildlife](../assets/animals.json) manifests.
+The 84 standard GLBs total 214,892,964 bytes. The 42 distant files together total 13,650,176 bytes. A flock of farmland birds can start with one 376,804-byte file. File sizes, model counts and checksums are in the [core](../assets/insects.json), [extended](../assets/extended.json) and [wildlife](../assets/animals.json) manifests.
 
-The online specimen viewer requests a standard pair or one optional sculpt on first use and retains a small number of recent packs. The self-contained lab embeds all standard files. The [12 optional GLBs](https://github.com/maxliebscher/animaJS/tree/main/extras/sculpts) add 22,301,096 bytes if you download all of them. A single sculpt includes both levels and a 2K JPEG base colour image. Decoded GPU memory depends on texture format and mipmaps.
+The online specimen viewer requests a standard pair or one optional sculpt on first use and retains a small number of recent packs. The self-contained lab embeds all standard files. The [12 optional GLBs](https://github.com/maxliebscher/animaJS/tree/main/extras/sculpts) add 22,510,620 bytes if you download all of them. A single sculpt includes both levels and a 2K JPEG base colour image. Decoded GPU memory depends on texture format and mipmaps.
 
 ## Collection coverage
 

@@ -8,15 +8,15 @@ These twelve optional files replace existing models. Each uses the same key, mot
 
 ## Files
 
-One GLB contains a detailed mesh with an embedded 2048 × 2048 base colour image and a separate distant mesh with vertex colours. Each level takes one animal draw for a single specimen. The table counts triangles before optional close-up grooming. The twelve GLBs together take 22,301,096 bytes. The preview atlas is separate.
+One GLB contains a detailed mesh with an embedded 2048 × 2048 base colour image and a separate distant mesh with vertex colours. Each level takes one animal draw for a single specimen. The table counts triangles before optional close-up grooming. The twelve GLBs together take 22,510,620 bytes. The preview atlas is separate.
 
 | Try it in the lab | File | Bytes | Near | Far |
 | --- | --- | ---: | ---: | ---: |
-| [Domestic cat](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=walk&sculpt=1&detail=close) | [`domestic-cat.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/domestic-cat.glb) | 1,907,072 | 32,758 | 2,260 |
-| [Kitten](https://maxliebscher.github.io/animaJS/?species=kitten&activity=walk&sculpt=1&detail=close) | [`kitten.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/kitten.glb) | 1,470,208 | 26,894 | 2,260 |
-| [Blue Persian](https://maxliebscher.github.io/animaJS/?species=persian-cat&activity=groom&sculpt=1&detail=close) | [`persian-cat.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/persian-cat.glb) | 1,804,168 | 33,112 | 2,260 |
-| [Norwegian Forest Cat](https://maxliebscher.github.io/animaJS/?species=norwegian-forest-cat&activity=walk&sculpt=1&detail=close) | [`norwegian-forest-cat.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/norwegian-forest-cat.glb) | 2,574,084 | 35,654 | 2,260 |
-| [Seal point Siamese](https://maxliebscher.github.io/animaJS/?species=siamese-cat&activity=walk&sculpt=1&detail=close) | [`siamese-cat.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/siamese-cat.glb) | 1,546,652 | 31,742 | 2,260 |
+| [Domestic cat](https://maxliebscher.github.io/animaJS/?species=domestic-cat&activity=walk&sculpt=1&detail=close) | [`domestic-cat.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/domestic-cat.glb) | 1,953,356 | 34,368 | 2,260 |
+| [Kitten](https://maxliebscher.github.io/animaJS/?species=kitten&activity=walk&sculpt=1&detail=close) | [`kitten.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/kitten.glb) | 1,523,260 | 28,794 | 2,260 |
+| [Blue Persian](https://maxliebscher.github.io/animaJS/?species=persian-cat&activity=groom&sculpt=1&detail=close) | [`persian-cat.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/persian-cat.glb) | 1,846,592 | 34,548 | 2,260 |
+| [Norwegian Forest Cat](https://maxliebscher.github.io/animaJS/?species=norwegian-forest-cat&activity=walk&sculpt=1&detail=close) | [`norwegian-forest-cat.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/norwegian-forest-cat.glb) | 2,604,752 | 36,732 | 2,260 |
+| [Seal point Siamese](https://maxliebscher.github.io/animaJS/?species=siamese-cat&activity=walk&sculpt=1&detail=close) | [`siamese-cat.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/siamese-cat.glb) | 1,583,748 | 33,090 | 2,260 |
 | [Bay horse](https://maxliebscher.github.io/animaJS/?species=horse&activity=walk&sculpt=1&detail=close) | [`horse.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/horse.glb) | 1,865,840 | 40,940 | 2,248 |
 | [Foal](https://maxliebscher.github.io/animaJS/?species=foal&activity=walk&sculpt=1&detail=close) | [`foal.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/foal.glb) | 1,517,464 | 33,112 | 2,257 |
 | [Holstein cow](https://maxliebscher.github.io/animaJS/?species=cow&activity=walk&sculpt=1&detail=close) | [`cow.glb`](https://raw.githubusercontent.com/maxliebscher/animaJS/main/extras/sculpts/cow.glb) | 1,937,632 | 40,838 | 2,251 |

@@ -760,19 +760,19 @@
       "source": "animaJS",
       "near": {
         "file": "animals-woodlandEdge.glb",
-        "bytes": 4480096,
-        "sha256": "fe3e2e145c8b2c1e5ba9ebae4bc421dd1be0a0a952a461c5dee07085fc7c0949"
+        "bytes": 4510492,
+        "sha256": "c4f279eecdb31ba701fad6ab433cce1a53c785b6419f8bb4adfa299dc9f0343d"
       },
       "far": {
         "file": "animals-woodlandEdge-far.glb",
-        "bytes": 232316,
-        "sha256": "a74c9dd89bef19f56250cd3490ef5f6898392a273634ea27ad1e5d7699b5094d"
+        "bytes": 232292,
+        "sha256": "67ec7cbabc1634df9d4a39e5a5c8e67abcbcdf8eaa4bc78b263d179dd9caa5f5"
       },
       "entries": [
         {
           "key": "red-squirrel",
           "span": 0.42336799999999997,
-          "near": 34766,
+          "near": 35630,
           "far": 1880,
           "parts": 1
         },
@@ -1159,13 +1159,13 @@
       "source": "animaJS",
       "near": {
         "file": "animals-burrows.glb",
-        "bytes": 5020936,
-        "sha256": "205804ed2404f342dfb8b0e662959bf4644ea0fe7f5ad32207efbb233d0c96ab"
+        "bytes": 5020952,
+        "sha256": "5bf9f94a97bf3ca1bc513ca71ebc0bb929273fdca3e5020d417ff79c5e630e1f"
       },
       "far": {
         "file": "animals-burrows-far.glb",
         "bytes": 290612,
-        "sha256": "c73765f7f56bb453b99bf156b24c5e6b9467e232297bf2676e715d4f2246ad53"
+        "sha256": "43de8fba3d28e088fc03ff56247dfee4e8aefadf8bcbf08b3135c0e255af4aad"
       },
       "entries": [
         {
@@ -1509,12 +1509,12 @@
       "near": {
         "file": "animals-farmyard.glb",
         "bytes": 4481952,
-        "sha256": "c5e421b22e1d9525105d2924b911b6098c5280f70e3ff74005abb6a1bd031682"
+        "sha256": "7983dd40abaf7ecafe48d1cb3fe6124975a6fd4f40ae812ce67889a202e39e55"
       },
       "far": {
         "file": "animals-farmyard-far.glb",
         "bytes": 265084,
-        "sha256": "9cb75f33651ad0c21089bcc5f977dec83ba87ac6998888087cf55163068518b1"
+        "sha256": "a77326b26fbfd00857a580695308d177dc5ff7f3d1850d1c65e8e557003fbef1"
       },
       "entries": [
         {

@@ -24,11 +24,11 @@ export function faceSurface(geometry,xMin,angle=0){
     const bx=v[b]-X,by=v[b+1]-Y,cx=v[c]-X,cy=v[c+1]-Y
     const area=bx*cy-cx*by
     if(Math.abs(area)<1e-8)continue
-    rows.push({X,Y,Z,x0:min(X,v[b],v[c]),x1:max(X,v[b],v[c]),
+    rows.push({X,Y,Z,i0:a,i1:b,i2:c,x0:min(X,v[b],v[c]),x1:max(X,v[b],v[c]),
       y0:min(Y,v[b+1],v[c+1]),y1:max(Y,v[b+1],v[c+1]),
       a:cy/area,b:-cx/area,c:-by/area,d:bx/area,z1:v[b+2]-Z,z2:v[c+2]-Z})
   }
-  return (x,y)=>{
+  return (x,y,tint)=>{
     let z=0
     for(const f of rows){
       if(x<f.x0||x>f.x1||y<f.y0||y>f.y1)continue
@@ -36,7 +36,14 @@ export function faceSurface(geometry,xMin,angle=0){
       if(u<-.00001||u>1.00001)continue
       const v=(x-f.X)*f.c+(y-f.Y)*f.d
       if(v<-.00001||u+v>1.00001)continue
-      z=max(z,f.Z+f.z1*u+f.z2*v)
+      const depth=f.Z+f.z1*u+f.z2*v
+      if(!(depth>z))continue
+      z=depth
+      if(tint){
+        const c=geometry.attributes.color.array
+        const sample=k=>c[f.i0+k]*(1-u-v)+c[f.i1+k]*u+c[f.i2+k]*v
+        tint.setRGB(sample(0),sample(1),sample(2))
+      }
     }
     return z
   }
@@ -44,7 +51,7 @@ export function faceSurface(geometry,xMin,angle=0){
 
 // The eye opening meets the orbital skin along a dark waterline.
 // Only the inner part of the lid rides the blink control.
-export function socket(root,{x,y,r,sign,id,far,surface,iris=0x87502c,fur=0x594238,cat=false,pupilWidth=.242,round=.77,slant=-.105,deep=false}) {
+export function socket(root,{x,y,r,sign,id,far,surface,iris=0x87502c,fur=0x594238,cat=false,pupilWidth=.242,round=.77,slant=-.105,deep=false,blendRim=false}) {
   const cols=far?7:deep?28:22,rows=far?2:deep?11:8
   const shade=rgb(iris),skin=rgb(fur)
   const X=(a,b)=>x+r*(a-b*slant)
@@ -78,7 +85,16 @@ export function socket(root,{x,y,r,sign,id,far,surface,iris=0x87502c,fur=0x59423
       (.13+.113*sin(tau*v)*.39)*(1-u)+.073*sin(u*Math.PI)
     const color=(sin(tau*v)>0?upper:wet).clone().lerp(warm,ease(.22,.487,u)*.398)
       .lerp(skin,ease(deep?.046:.214,deep?.832:1,u))
-    put(...opening(1+(deep?.413:.596)*u,v,h),color,.913+.097*sin(v*13))
+    const p=opening(1+(blendRim?.424:deep?.413:.596)*u,v,h)
+    if(blendRim){
+      // Fade the last two rings into the actual coat under the eyelid.
+      // A single colour here leaves a hard disk around a mottled eye.
+      const local=skin.clone()
+      surface(p[0],p[1],local)
+      color.lerp(local,ease(.175,.86,u))
+      p[2]-=sign*r*.034*ease(.62,1,u)
+    }
+    put(...p,color,.913+.097*sin(v*13))
   },sign>0).mesh
   rim.userData.bind=(_p,i,b,m)=>{
     const t=Math.round(255*ease(0,1,Math.floor(i/cols)/5))

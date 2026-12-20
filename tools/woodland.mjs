@@ -40,15 +40,15 @@ const designs={
     legSet:'domestic',domestic:true,
     coat:[0x8c5c37,0xc49663,0xf1e6d3,0x4d392b]},
   'lop-rabbit':{scale:1,span:382,fit:367,focus:[0,30,0],heel:-103,
-    nose:[176,27,0],eye:[132,61,39,9.826],ear:[96,91,32,94,27],
+    nose:[176,27,0],eye:[132,61,39,9.826],ear:[96,84,21,94,27],
     head:[108,50,0],hip:[-86,3,0],rib:[43,8,0],nape:[75,36,0],tail:[-139,0,0],
     form:{rump:[85,77,73],body:[101,66,65],chest:[67,66,61],neck:[51,43],skull:[56,54,49],muzzle:[44,35,40],leg:18,paw:20},
     legSet:'lop',domestic:true,lop:true,
     coat:[0x60402e,0xb18a66,0xf1e3cc,0x382a23]},
   'red-squirrel':{scale:0.566,span:748,fit:524,focus:[-34,52,0],heel:-102,
-    nose:[195,41,0],eye:[157,77.4,39.1,10.57],ear:[119,99,28,47,19.6],
+    nose:[195,43,0],eye:[155,72.5,39.1,10.14],ear:[118,97,26,49,19.6],
     head:[131,62,0],hip:[-91,6,0],rib:[45,11,0],nape:[87,47,0],tail:[-154,12,0],
-    coat:[0x9b3c18,0xc45c22,0xffecd3,0x672710]},
+    coat:[0x76361e,0xab5325,0xf4dfc3,0x40241d]},
   hedgehog:{scale:0.581,span:475,fit:499,focus:[-3,13,0],heel:-96,
     nose:[226,-34,0],eye:[163,2,38,9.04],ear:[122,27,51,36,17],
     head:[136,-4,0],hip:[-103,7,0],rib:[54,12,0],nape:[102,7,0],tail:[-195,-26,0],
@@ -78,6 +78,8 @@ function coat(g,spec,{squirrel,hog,hare,juvenile,mountain,domestic,lop,far},thig
   const [back,side,buff,deep]=spec.coat.map(rgb)
   const [ex,ey,,r]=spec.eye
   const shade=rgb(0),white=rgb(0xfff1d7)
+  const coatCopper=rgb(0x944f2b)
+  const [nx,ny]=spec.nose
   const paw=rgb(hog?0x402724:squirrel?0x8e4829:mountain?0xeaded2:hare?0xc29a74:0xceae8d)
   const hip=spec.hip
   for(let i=0;i<pos.count;i++) {
@@ -130,6 +132,20 @@ function coat(g,spec,{squirrel,hog,hare,juvenile,mountain,domestic,lop,far},thig
     const brow=ease(ey,ey+8,y)
     shade.lerp(hog?deep:buff,eye*head*(hog?0.98:0.62+0.24*brow))
     if(!hog) shade.lerp(deep,head*ease(9,2,abs(y-ey+(x-ex)*0.44))*ease(15,-13,x-ex)*ease(51,30,ex-x)*0.56)
+    if(squirrel){
+      const mantle=ease(-23,47,y)*ease(136,63,x)
+      const streak=sin(.31*x+.419*z+.323*y)*cos(.19*z-.35*y)
+      shade.lerp(deep,mantle*(.137+.108*streak))
+      shade.lerp(buff,.81*ease(-21,-47,y+.15*x)*ease(48,22,z)*ease(-94,-23,x)*(1-leg))
+      shade.lerp(side,.41*ease(24,7,abs(face+11))*head*ease(23,39,z))
+      const bridge=ease(145,198,x)*ease(20,5,z)*ease(29,53,y)
+      shade.lerp(coatCopper,.64*head*ease(26,42,y)*ease(146,176,x))
+      shade.lerp(deep,.52*bridge)
+      shade.lerp(buff,.67*head*ease(39,29,y)*ease(124,175,x))
+      shade.lerp(deep,.53*ease(163,183,x)*ease(19,5,z)*ease(28,38,y)*ease(41,36,y))
+      shade.lerp(deep,.24*head*ease(42,21,y)*ease(159,133,x))
+      shade.lerp(paw,.87*leg)
+    }
     if(!hog&&!squirrel){
       const eyeMask=Math.hypot((x-ex)*.923,y-ey)
       shade.lerp(deep,ease(r*1.127,r*.753,eyeMask)*.92)
@@ -143,6 +159,20 @@ function coat(g,spec,{squirrel,hog,hare,juvenile,mountain,domestic,lop,far},thig
         shade.lerp(deep,sat(.549*base*ease(-.27,.766,d)))
         shade.lerp(buff,.059*base*ease(-.542,-.978,d))
       }
+    }
+    if(!hog&&x>ex-r*2.35){
+      // Shade under the infraorbital rim, below the cheek and along
+      // the cleft. The latter is a shallow fur crease, not a drawn lip.
+      const lower=ease(ey,ey-r*1.3,y)*ease(ey-r*3.2,ey-r*1.8,y)
+      const track=abs(x-ex-.49*(ey-y))
+      const bridge=ease(ex,nx,x)
+      const mask=ease(ny+1,ny-8,y)*ease(ny-22,ny-11,y)
+      const groove=ease(9,1,abs(y-ny+(squirrel?8.2:11.2)+z*.14))*ease(19,5,z)
+      const breakUp=.5+.24*sin(.41*x+.35*z+.33*y)+.26*cos(.79*z+.63*y)
+      shade.lerp(deep,.38*lower*ease(13,1,track)*ease(10,31,z))
+      shade.lerp(side,(.12+.17*breakUp)*mask*bridge)
+      shade.lerp(deep,bridge*(groove*.47+mask*.21*ease(6,1,z)))
+      shade.lerp(deep,.23*head*ease(ny-13,ny-21,y)*ease(37,13,z))
     }
     const cuff=ease(.751,.96,y/spec.heel)
     shade.lerp(paw,cuff*(thigh?.916:.657))
@@ -188,14 +218,21 @@ function trunk(spec,flags) {
     ball(4,[nx-sx*.463,ny-sy*.249,0],[sx*.447,sy*.331,sz*.516],6,-.117)
   } else {
     ball(0,hip,[76,67,61],24,0.26)
-    ball(1,[-22,10,0],squirrel?[95,58,51]:[113,67,66],32,-0.065)
-    ball(2,rib,squirrel?[75,59,49]:[71,71,59],26,0.2)
-    link(3,[55,24,0],nape,squirrel?49:56,squirrel?42:46,22)
-    ball(3,nape,squirrel?[53,49,43]:[51,56,48],16,0.56)
-    ball(4,head,squirrel?[52,51,43]:[59,56,47],16,-0.14)
-    ball(4,[head[0]+17,head[1]-10,0],squirrel?[46,38,43]:[50,44,51],12,-0.27)
-    ball(4,[spec.nose[0]-31,spec.nose[1]-4,0],[32,30,34],9,-0.24)
-    link(4,[spec.nose[0]-33,spec.nose[1]+13,0],[spec.nose[0]-6,spec.nose[1]-3,0],23,13,9)
+    ball(1,[-22,10,0],[95,58,51],32,-0.065)
+    ball(2,rib,[75,59,49],26,0.2)
+    link(3,[55,24,0],nape,49,42,22)
+    ball(3,nape,[47,45,40],14,0.56)
+    // The brow narrows into a long nasal bridge. Keep the two pads
+    // distinct from the cheeks and tuck the lower jaw under them.
+    const [nx,ny]=spec.nose
+    ball(4,head,[49,45,42],10,-.17)
+    ball(4,[146,59,0],[31,33,36],9,-.31)
+    link(4,[145,69,0],[nx-8,ny+2,0],24,10.9,6)
+    ball(4,[166,33,0],[23,11,20],6,-.148)
+    for(const s of [-1,1]){
+      ball(4,[143,53,s*23],[29,27,19.8],7,-.35)
+      ball(4,[nx-14,ny-6,s*8],[14,11,10.8],3.7,-.19)
+    }
   }
   const legs=[],shanks=[]
   const layout=legLayouts[spec.legSet]
@@ -257,7 +294,9 @@ function trunk(spec,flags) {
     shoe.link(id+2,c,d,hog?9:fore?max(7,paw*0.46):max(8,paw*0.58),
       hog?9:fore?max(7,paw*0.43):max(8,paw*0.51),6)
     shoe.link(id+3,d,e,hog?8.6:max(7,paw*0.44),hog?7.8:max(6,paw*0.39),4)
-    shoe.ball(id+3,[e[0]-6,e[1]+0.88,e[2]],[paw*.842,hog?8:max(5,paw*.427),hog?12:max(7,paw*.619)],5)
+    const digits=squirrel&&!far
+    shoe.ball(id+3,[e[0]-6,e[1]+0.88,e[2]],
+      digits?[12.8,7.6,10.6]:[paw*.842,hog?8:max(5,paw*.427),hog?12:max(7,paw*.619)],5)
     if(extra&&fore){
       const limb=extra.mesh(far?5.4:2.99,far?91:1238)
       if(!far)blendSocketNormals(limb,-heel,solid.distance,-heel*.142)
@@ -293,14 +332,14 @@ function facialFeatures(root,spec,{squirrel,hare,hog,juvenile,mountain,domestic,
   const [back,coat,buff,dark]=spec.coat.map(rgb)
   const rim=hog?rgb(0x664a36):squirrel?rgb(0xb75322):mountain?buff:back
   const pink=rgb(hog?0x57392e:squirrel?0x883b27:0x9c675b)
-  const black=rgb(0x241d1b),lip=rgb(0x49332b)
+  const black=rgb(0x241d1b),lip=rgb(squirrel?0x70422b:0x735240)
   const ears=[],eyes=[]
-  const width=hog?13:squirrel?6.6:r*.718
-  const n=hog?x+1:x+3.53
+  const width=hog?13:squirrel?6.35:r*.718
+  const n=hog?x+1:front(0,y)+width*(squirrel?.11:.056)
   // The split upper lip follows the convex muzzle instead of sitting on
   // a flat plane. Only the small lower pad travels with the mandible.
   const pad=(z,v,advance=.097)=>[front(-z,v)+advance,v,z]
-  const bridge=hog?rgb(0x211c1c):squirrel?rgb(0x532e23):domestic?rgb(0x996256):rgb(0x56372e)
+  const bridge=hog?rgb(0x211c1c):squirrel?rgb(0x7d4636):domestic?rgb(0x996256):rgb(0x704132)
   grid(head,far?4:13,far?8:21,(u,v,put)=>{
     const a=cos(tau*v),b=sin(tau*v)
     const size=.013+sin(Math.PI*u)**.553
@@ -312,13 +351,13 @@ function facialFeatures(root,spec,{squirrel,hare,hog,juvenile,mountain,domestic,
     oval(head,[n+width*(hog?.53:.292),y+width*.111,sign*width*.687],
       [width*.216,width*.149,width*.218],0x151010,8,[sign*.311,sign*.316,.229])
   }
-  const chin=hog?9.47:squirrel?15.6:spec.form.skull[1]*.476
+  const chin=hog?9.47:squirrel?14.1:spec.form.skull[1]*.476
   oval(jaw,[x-(hog?18:squirrel?22:21),y-chin*.829,0],
     [hog?16.1:squirrel?13.4:17.61,chin*.322,hog?11.2:squirrel?13.8:17.41],
     hog?0x4c3126:domestic?0xe0d0b9:0xccb8a2,far?6:14,[0,0,.097])
   if(!far&&!hog){
     const seam=[]
-    for(let i=0;i<9;i++)seam.push([...pad(0,y-mix(1,chin*.568,i/8)),.413])
+    for(let i=0;i<9;i++)seam.push([...pad(0,y-mix(1,chin*.569,i/8),.016),width*(.025+.016*(i/8)**2)])
     sweep(head,seam,9,4,lip)
   }
   for(const s of [-1,1]) {
@@ -328,7 +367,8 @@ function facialFeatures(root,spec,{squirrel,hare,hog,juvenile,mountain,domestic,
     eyes.push([ex,ey,s*ez])
     socket(eye,{x:sx,y:ey,r,sign:s,id:s<0?7:8,far,surface:projected,
       iris:hog?0x33231d:squirrel?0x51311e:hare?0xb3722d:0x6a4327,
-      fur:hog?dark:coat,round:hog?.741:hare?.789:.683,slant:hare?-.088:-.194})
+      fur:hog?dark:coat,round:hog?.741:hare?.789:squirrel?.845:.683,
+      slant:hare?-.088:squirrel?-.086:-.194,blendRim:!hog})
     const pinna=group(root,s<0?5:6),origin=[ox,oy,s*oz]
     ears.push(origin)
     function ear(u,v){
@@ -337,8 +377,10 @@ function facialFeatures(root,spec,{squirrel,hare,hog,juvenile,mountain,domestic,
       const fold=abs(b),lip=ease(.662,.961,fold),cupped=ease(.01,.463,a)
       const main=w*width
       const dx=lop?-13*u+8*sin(Math.PI*u):-(hog?7:squirrel?5:hare?29:19)*u+4*sin(Math.PI*u)
-      const dz=lop?37*ease(0,.381,u)+5*u:(hog?9:squirrel?10:17)*u
-      const dy=lop?11*sin(Math.PI*1.41*u)-h*u:height(u)*h
+      // The folded pinna starts inside the crown, arcs out along the
+      // skull and hangs beside the cheek as the ear swivels.
+      const dz=lop?45*ease(-.087,.415,u)+8*u:(hog?9:squirrel?10:17)*u
+      const dy=lop?13*sin(Math.PI*1.49*u)-.928*h*u:height(u)*h
       const hue=rim.clone().lerp(pink,cupped*(lop?.113:hog?.413:.944)).lerp(buff,lip*(hog?.219:lop?.213:.643))
       if(!hog&&!squirrel&&!domestic) {
         const hood=.819-.039*b-.046*sin(b*4)
@@ -358,7 +400,7 @@ function facialFeatures(root,spec,{squirrel,hare,hog,juvenile,mountain,domestic,
     if(!far&&!hog){
       for(let j=0;j<28;j++){
         const u=.052+.664*((j*.638882)%1),v=(j%2?.159:-.159)+.017*cos(j*2.431)
-        const start=ear(u,v),end=ear(min(.964,u+.083+.136*sin(j*3.743)**2),v*.722)
+        const start=ear(u,v),end=ear(min(.964,u+(lop?.47:1)*(.083+.136*sin(j*3.743)**2)),v*.722)
         const shade=start[3].clone().lerp(buff,.421+.36*sin(j*4.043))
         grid(pinna,1,3,(u,v,put)=>{
           const w=(1-u)*.567
@@ -367,16 +409,28 @@ function facialFeatures(root,spec,{squirrel,hare,hog,juvenile,mountain,domestic,
         })
       }
     }
-    if(!far&&squirrel) for(let j=0;j<21;j++) {
-      const t=sin(j*3.47),z=s*(oz+8)+t*8,x=ox-1+cos(j*6.38)*6
-      sweep(pinna,[[x,oy+20,z,2.52],[x-5,oy+34,z+t*1.7,1.61],[x-14-3*t,oy+48+10*sin(j),z+4*t,.064]],4,3,j%3?0x7d351b:0xab5225)
+    if(!far&&squirrel) for(let j=0;j<42;j++) {
+      // Root the guard hairs in the cupped pinna. Taper both the
+      // individual hairs and the silhouette of the whole tuft.
+      const v=(j*.61803399)%1,t=sin(tau*v)
+      const [x0,y0,z0]=ear(.62+.26*sin(j*4.71+s)**2,v)
+      const height=oy+46+12*sin(j*3.81+s)-6*abs(t)
+      const tip=ox-12-5*t+4*cos(j*2.7),outer=s*(oz+11+6*t)
+      const hue=rgb(0x48251e).lerp(coat,.6*sin(j*3.4)**2)
+      grid(pinna,2,3,(u,v,put)=>{
+        const radius=.861*(1-u)+.032
+        put(mix(x0,tip,u)+radius*sin(tau*v)+1.2*sin(Math.PI*u),
+          mix(y0,height,u),mix(z0,outer,u)+radius*cos(tau*v),hue,.97-.43*u)
+      })
     }
     if(far)continue
     if(!hog){
       const fold=[]
       for(let j=0;j<=10;j++){
         const u=j/10
-        fold.push([...pad(s*1.87*width*u,y-chin*(.568+.146*sin(u*Math.PI))),.493-.263*u])
+        const z=width*(squirrel?1.2:1.55)*u
+        const drop=.569+.095*u+.047*sin(u*Math.PI)
+        fold.push([...pad(s*z,y-chin*drop,.034-.11*u*u),width*(.054-.05*u)])
       }
       sweep(head,fold,13,4,lip)
     }
@@ -394,7 +448,21 @@ function facialFeatures(root,spec,{squirrel,hare,hog,juvenile,mountain,domestic,
 }
 
 function rabbitPaws(root,spec,legs,flags,far) {
-  if(far||flags.squirrel||flags.hog) return
+  if(far||flags.hog) return
+  if(flags.squirrel){
+    const pad=rgb(0x783c25),nail=rgb(0x34221c)
+    for(let i=0;i<4;i++){
+      const paw=group(root,21+4*i),[x,y,z]=legs[i][4],count=i<2?4:5
+      for(let j=0;j<count;j++){
+        const offset=j-(count-1)*.5,reach=14.9-1.42*offset**2
+        sweep(paw,[[x-5,y+.3,z+offset*3.9,3.8],
+          [x+3,y-.82,z+offset*4.6,2.78],[x+.79*reach,y-1.41,z+offset*5.7,2.08],
+          [x+reach,y-3.1,z+offset*6.2,1.06],[x+reach+.72,y-6.1,z+offset*6.27,.1]],
+          6,4,u=>pad.clone().lerp(nail,ease(.56,.84,u)))
+      }
+    }
+    return
+  }
   const size=spec.form?.paw??24
   const color=spec.domestic?0x987653:spec.mountain?0x918b82:0x9b7856
   for(let i=0;i<4;i++) {
@@ -437,7 +505,7 @@ function brush(root,spec,{squirrel,hare,hog,far}) {
   const rings=[[...base,28,21],[-186,22,0,39,33],[-219,58,0,49,39],[-230,114,0,58,46],
     [-213,159,0,63,45],[-180,196,0,62,47],[-131,217,0,51,43],[-78,216,0,39,36],
     [-31,197,0,25,24],[-4,172,0,0.24,0.16]]
-  const low=rgb(0x823118),high=rgb(0xea8b42),tone=rgb(0)
+  const low=rgb(0x632d1b),high=rgb(0xc07238),tone=rgb(0)
   const tuft=sweep(root,rings,far?14:38,far?9:24,(u,b,p)=>{
     const w=0.37+0.25*sin(tau*b-0.514)+0.27*sin(tau*b*5+u*3)+0.23*sin(113*b+u*4.86)
     return tone.copy(low).lerp(high,sat(w))

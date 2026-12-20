@@ -3,6 +3,7 @@ import {
   MeshStandardMaterial,RepeatWrapping
 } from 'three'
 import {clamp,smooth,TAU} from './frame.js'
+import {animalSpecies} from './animals.js'
 
 // Close views only. One small, mip-filtered pair of tiles per coat family
 // is shared by all breeds and instances. The colour and the normal come
@@ -140,7 +141,7 @@ function release(key,set) {
 // Choose a non-grazing projection per triangle instead of stretching
 // one planar map across the brisket and muzzle. Split only vertices
 // shared by different projections. Keep the opaque coat in one draw.
-function charts(geo,cx,cy,angle,inv,scale,tip,longhair) {
+function charts(geo,cx,cy,angle,inv,scale,tip,longhair,furred) {
   const {position:p,normal:n,skinIndex:ids}=geo.attributes
   const ca=cos(angle),sa=sin(angle)
   const src=geo.index.array,count=p.count
@@ -185,7 +186,8 @@ function charts(geo,cx,cy,angle,inv,scale,tip,longhair) {
     const i=j<count?j:extra[j-count],axis=which[j]
     const head=axis>3&&axis<7,plane=head?axis-3:axis
     const bone=ids.getX(i)
-    const smoothPatch=bone===7||bone===8||bone===9||bone===4&&p.getX(i)>tip
+    const smoothPatch=bone===7||bone===8||bone===9||bone===4&&p.getX(i)>tip&&
+      (!furred||geo.attributes.uv1.getX(i)<.46)
     const s=scale*(smoothPatch?.0001:axis>3?1.713:1)
     let x=(p.getX(i)-cx)*s,y=(p.getY(i)-cy)*s
     if(head){const u=x*ca+y*sa;y=y*ca-x*sa;x=u}
@@ -215,7 +217,8 @@ export function groom(part,model,hoof,options={}) {
   const geo=part.geo,{position:p,skinIndex:id,skinWeight:w,normal:n}=geo.attributes
   const m=model.anchors
   const {kind,strength,roughness,longhair,tileSize}=profile(model)
-  const scale=1/(options.tileSize??tileSize)
+  const furred=!geo.attributes.uv&&animalSpecies[model.key]?.motion==='bound'
+  const scale=1/(options.tileSize??(furred?min(tileSize,model.span*.132):tileSize))
   const inv=1/model.span
   const uv1=new BufferAttribute(new Uint16Array(p.count*2),2,true)
   const angle=m.skullTilt??0
@@ -236,13 +239,14 @@ export function groom(part,model,hoof,options={}) {
     if(bone===4&&x>tip) {
       const centre=m.nose
       const gap=(y-centre[1])**2+p.getZ(i)**2
-      if(gap<eyeDistance*eyeDistance*.067)r=.421
+      // Keep short fur on the convex pads on both sides of the nose.
+      if(gap<eyeDistance*eyeDistance*(furred?.12:.067))r=.421
     }
     uv1.setXY(i,(.5+63*r)/64,.5)
   }
   geo.setAttribute('uv1',uv1)
-  charts(geo,cx,cy,angle,inv,scale,tip,longhair)
-  return finish(part,kind,options,strength)
+  charts(geo,cx,cy,angle,inv,scale,tip,longhair,furred)
+  return finish(part,kind,options,furred?.413:strength)
 }
 
 export function plume(part,model,options) {

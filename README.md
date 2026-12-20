@@ -19,15 +19,24 @@
   <a href="LICENSE">MIT</a>
 </p>
 
-A foal catches up with its mother. A kestrel dives for a vole. At dusk, small green lights cross the hedge. Open any picture to watch the scene in real time.
+A foal catches up with its mother. A kestrel dives for a vole. At dusk, small green lights cross the hedge. [Explore the live lab](https://maxliebscher.github.io/animaJS/).
 
 animaJS brings wildlife to Three.js. Place a single animal on your terrain, or give a population food, cover and somewhere to sleep. The same rigs work on flat ground, moving surfaces and spherical worlds.
 
-## Version 0.5.1
+## New in [0.6.0](https://github.com/maxliebscher/animaJS/releases/tag/v0.6.0)
 
-Seven mustelids now have a grounded `shake` action. Eight hares, rabbits and squirrels turn their ears toward timed cues before their heads follow. These motions are authored procedural animation. Cat paw deformation and close-detail grooming have also been refined.
+<p align="center">
+  <a href="https://maxliebscher.github.io/animaJS/?species=norwegian-forest-cat&amp;activity=sit&amp;sculpt=1&amp;detail=close&amp;yaw=1.2&amp;elevation=0.06"><img src="docs/media/forest-cat-portrait.webp" width="49%" alt="A Norwegian Forest Cat turns its head, with fine whiskers against the dark background"></a>
+  <a href="docs/WILDLIFE.md#climbing-refuges"><img src="docs/media/red-squirrel-climb.webp" width="49%" alt="A red squirrel grips a leaning tree trunk with its forepaws and hind feet"></a>
+</p>
 
-Known visual issues for the next animation pass include baked whisker geometry overlapping close-detail whiskers and neck twisting in some cat poses.
+Watch the [Norwegian Forest Cat](https://maxliebscher.github.io/animaJS/?species=norwegian-forest-cat&activity=sit&sculpt=1&detail=close&yaw=1.2&elevation=0.06) catch a sound. One ear turns, the head follows and the neck settles into the turn. All five textured cats have finer whiskers and reshaped eyelids. [Hares](https://maxliebscher.github.io/animaJS/?species=brown-hare&activity=alert&detail=close), rabbits and squirrels shift their weight as they listen.
+
+A red squirrel runs to the tree, climbs, changes its grip and comes down head first. A raised patch gives it a vertical route. Supply [`climbAt`](docs/WILDLIFE.md#climbing-refuges) for a leaning trunk or a moving branch. Cats and foxes also keep better footing as they slow to a stop.
+
+**[Download the interactive comparison](https://github.com/maxliebscher/animaJS/releases/download/v0.6.0/animaJS-Motion-Study.html)** (38 MB, offline) · [Watch the motion study](https://github.com/maxliebscher/animaJS/releases/download/v0.6.0/animaJS-Motion-Study.mp4) (20 s, 25 MB)
+
+Open the downloaded HTML in a browser. Use **←** and **→** to switch scenes, **Space** to pause and **C** to compare the first seven scenes with 0.5.1. Scene eight follows the squirrel up and down the tree.
 
 ## Animals in motion
 
@@ -210,10 +219,10 @@ Inspect the [ground beetle’s planted feet](https://maxliebscher.github.io/anim
 
 ## Quick start
 
-Install from GitHub with Three.js r185. To pin a revision, replace `main` in the URL with a commit SHA.
+Install the tagged release from GitHub with Three.js r185.
 
 ```sh
-npm install three@0.185.1 https://github.com/maxliebscher/animaJS/archive/main.tar.gz
+npm install three@0.185.1 https://github.com/maxliebscher/animaJS/archive/refs/tags/v0.6.0.tar.gz
 ```
 
 Copy `animals-waterbirds.glb` and `animals-waterbirds-far.glb` from `node_modules/animajs/assets/` into `public/animals/`. The following Node.js script does this for any pack by name.

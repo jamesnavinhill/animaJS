@@ -135,6 +135,28 @@ The [210 profiles](../src/life-profiles.js) supply speed, escape response, sight
 
 A patch supplies `kind`, `x`, `z` and optionally `id`, `y`, `cover`, `radius`, `capacity`, `amount` and `regrowth`. A branch or flower uses the actual height of the landing point. Keep the ID returned by `addPatch`, follow a moving stem with `updatePatch` and call `removePatch` when the plant is harvested.
 
+### Climbing refuges
+
+A red squirrel runs to the foot of a raised `tree`, `cavity` or `branch` patch before climbing. When the danger passes, it turns and climbs back down before returning across the ground. For a plain patch, put `x` and `z` on the accessible surface of the trunk and set `y` to the refuge height above the ground. The squirrel climbs on the side it approached.
+
+Give `createWildlife` a `climbAt(patchId, progress, seconds, out)` callback to supply a leaning or moving surface. At progress zero, return a contact at the walkable base with `position.y = 0`. At one, return the contact at the refuge. The position is in local chart metres and the outward `normal` and ascending `tangent` use the chart's forward, up and across axes. Space progress evenly along the path and supply a continuous frame. Return the populated `out` or another frame. Return `null` or `undefined` for patches that use the plain vertical route.
+
+```js
+function climbAt(id, progress, seconds, out) {
+  if (id !== 'oak') return null
+  const height = 1.2 * progress
+  const lean = 0.24
+  Object.assign(out.position, { x: 1.5 + lean * height, y: height, z: 0 })
+  Object.assign(out.normal, { x: -1, y: lean, z: 0 })
+  Object.assign(out.tangent, { x: lean, y: 1, z: 0 })
+  return out
+}
+```
+
+Keep the patch near the actual refuge so it is found by the habitat search. The layer samples the same contact route for the body and paws at display time.
+
+### Plant adapter
+
 The optional [WeedsJS](https://github.com/maxliebscher/WeedsJS) bridge accepts a public `createMarginProfile()` result and fixed roots in the same local metres. No foliage geometry is imported.
 
 ```js

@@ -91,6 +91,7 @@ export function makeCarnivore({model,ground=makeSurface(),path,activity='walk',p
   const contactNormal=new Vector3(),foreAxis=new Vector3(),sideAxis=new Vector3(),heel=new Vector3()
   const here=new Vector2(),next=new Vector2(),then=new Vector2(),prev=new Vector2()
   const defaultTravel=sqrt((fox?.24:short?.128:key==='lynx'?.346:bandit?.153:persian?.153:forest?.24:siam?.261:.218)*scale*8/9.81)
+  const attentionRate=kitten?1.26:persian?.89:forest?.94:siam?1.09:1
   let travel=defaultTravel
   const distance=(fox?1.13:key==='lynx'?1.418:1.04)*stride*scale*(ground.center&&model.span<1?.68:1)
   let mode,gait,time,heading,period,speed,radius
@@ -273,9 +274,28 @@ export function makeCarnivore({model,ground=makeSurface(),path,activity='walk',p
       // clears the forearm even on a broad, long-haired paw.
       armD.set(.581+.042*wash,-.761,-.247).setLength(c.distanceTo(d)).add(armC)
     }
+    // At rest a cat fixes on a point. One ear catches the cue before
+    // the head turns, then the scruff takes up the remaining rotation.
+    const listening=feline&&!nap&&!washing&&!jumping&&!gait&&frame.lookYaw==null
+    let listen=0,swivel=0,tiltHead=0,follow=0
+    if(listening) {
+      const u=time*attentionRate+phase*1.73
+      const beat=mod(u,5.83),bank=Math.floor(u/5.83)
+      const seed=sin(2.647*bank+phase)
+      const direction=cos(bank*2.39+phase)<0?-1:1
+      const delay=1.98+.53*seed
+      const strength=direction*(.327+.123*seed)
+      const orient=smooth(.49,.843,beat)
+      const release=smooth(delay,delay+.765,beat)
+      const glance=bell(3.43,4.78,beat)
+      listen=strength*(orient-release-.39*glance)+.011*sin(time*2.13+phase)
+      follow=strength*(smooth(.59,1.02,beat)-smooth(delay+.11,delay+.9,beat)-.31*glance)
+      swivel=direction*(bell(.218,.755,beat)-.59*bell(3.26,3.83,beat))
+      tiltHead=.041*direction*bell(.817,delay+.17,beat)
+    }
     const search=sin(1.37*time+phase)*0.43+0.57*sin(0.82*time-0.24)
     const interest=jumping?1-airborne:1-weight
-    const look=washing?-.31+.038*pull:(frame.lookYaw??((.07+.38*interest)*search))*(1-nap)-nap*.82-groom*.32
+    const look=washing?-.31+.038*pull:listening?listen:(frame.lookYaw??((.07+.38*interest)*search))*(1-nap)-nap*.82-groom*.32
     if(washing){
       // Three strokes on the back of the paw, then a short pause. The
       // muzzle follows the wrist, independent of the breed's nose length.
@@ -297,22 +317,36 @@ export function makeCarnivore({model,ground=makeSurface(),path,activity='walk',p
       skull.x+=H*.12*power
       if(nap)skull.y=-h+H*(short?.568:bear?(anchors.restHead??.487):bandit?.406:canine?.331:persian?.532:kitten?.431:forest?.391:.335)
       if(nap&&anchors.chinDepth)skull.y=max(skull.y,anchors.chinDepth-h)
-      skull.z-=scale*(.039*sin(look)+.026*nap-.022*groom)
+      if(listening){
+        const radius=(head.x-chest.x)*.46
+        skull.x-=radius*(1-cos(follow))
+        skull.z-=radius*sin(follow)
+      }else skull.z-=scale*(.039*sin(look)+.026*nap-.022*groom)
       const gaze=-.031-.094*power+.042*(withersShift-rumpShift)+.207*rear+.08*pant-.079*stalk-(short?.072:.124)*nap
         -.35*groom-.29*wash-.57*dip-.109*airborne+.04*sin(time*2.7+phase)*interest+.02*weight*cos(beat*2)
-      delta(4,head,skull,.068*search*interest*(1-nap)+.064*nap,look,gaze)
+      delta(4,head,skull,listening?tiltHead:.068*search*interest*(1-nap)+.064*nap,look,
+        listening?gaze-.034*sin(time*2.7+phase)+.083*Math.abs(follow):gaze)
     }
-    const neckYaw=look*0.48
+    const neckYaw=listening?.24*follow+.12*look:look*.48
     const neckAngle=Math.atan2(skull.y-rib.y,skull.x-rib.x)-Math.atan2(head.y-chest.y,head.x-chest.x)
     scruff.copy(rib).lerp(skull,0.428)
     scruff.y-=0.003*scale
-    delta(3,neck,scruff,0,neckYaw,neckAngle*0.68)
+    if(feline&&!nap){
+      // Distribute motion across the same material point on the ribs and
+      // skull. The chin can turn without dragging a strip of chest sideways.
+      temp.copy(neck).applyMatrix4(skin[2])
+      temp2.copy(neck).applyMatrix4(skin[4])
+      scruff.lerp(temp.lerp(temp2,.43),washing?.24:.5)
+    }
+    delta(3,neck,scruff,tiltHead*.27,neckYaw,neckAngle*(feline&&!nap?.53:.68))
     const blink=nap?1:max((washing?.851:.54)*wash,bell(0.1,0.267,mod(time+phase+1.54,4.173)),bell(2.1,2.27,mod(time+phase,7.621)))
     for(let i=0;i<2;i++) {
       const side=i*2-1
       const twitch=bell(0,0.263,mod(time+1.37*i+phase,3.892))
       const pull=stalk*0.25+airborne*0.34+nap*0.24
-      delta(5+i,ears[i],ears[i],-side*(.041+.23*twitch+pull-(short?.907*nap:0)),-0.41*look+side*0.13*twitch,0.092*sin(1.4*time+i)+pull).premultiply(skin[4])
+      const turn=swivel*(swivel*side<0?.29:.085)
+      delta(5+i,ears[i],ears[i],-side*(.041+.23*twitch+pull-(short?.907*nap:0)),-0.41*look+side*0.13*twitch+turn,
+        (listening?.033:.092)*sin(1.4*time+i)+pull-.34*Math.abs(turn)).premultiply(skin[4])
       delta(7+i,eyes[i],eyes[i],0,0,0,size.set(1,1-0.943*blink,1)).premultiply(skin[4])
     }
     delta(9,jaw,jaw,0,0,-.16*wash-(feline?.07:.147)*run-.106*(frame.bite??0)-.268*pant).premultiply(skin[4])

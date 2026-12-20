@@ -81,6 +81,39 @@ function edgeStretch(model,include=()=>true) {
   }
 }
 
+test('feline whiskers are thin, outward-facing and rigidly attached to the skull',async()=>{
+  const a=new Vector3(),b=new Vector3(),c=new Vector3(),face=new Vector3(),n=new Vector3()
+  for(const key of sculptKeys.filter(k=>k.endsWith('cat')||k==='kitten')){
+    const library=await readPair(key)
+    try {
+      const model=library.get(key),{geo}=model.parts[0]
+      const {uv,position,normal,skinIndex,skinWeight}=geo.attributes
+      // These hairs use the reserved neutral texel in the sculpt atlas.
+      const hair=i=>uv.getX(i)<.036&&uv.getY(i)>.984
+      const sides=[0,0]
+      for(let j=0;j<geo.index.count;j+=3){
+        const i=geo.index.getX(j)
+        if(!hair(i))continue
+        const k=geo.index.getX(j+1),l=geo.index.getX(j+2)
+        assert.ok(hair(k)&&hair(l))
+        assert.equal(skinIndex.getX(i),4)
+        assert.equal(skinWeight.getX(i),1)
+        a.fromBufferAttribute(position,i)
+        b.fromBufferAttribute(position,k)
+        c.fromBufferAttribute(position,l)
+        sides[Number(a.z>0)]++
+        const width=Math.min(a.distanceTo(b),a.distanceTo(c),b.distanceTo(c))
+        assert.ok(width<.0035*-model.foot,key+' thick whisker')
+        face.crossVectors(b.sub(a),c.sub(a)).normalize()
+        n.fromBufferAttribute(normal,i)
+        n.add(b.fromBufferAttribute(normal,k)).add(c.fromBufferAttribute(normal,l))
+        assert.ok(n.dot(face)>0,key+' inverted strand')
+      }
+      assert.ok(sides.every(count=>count>100),key+' missing whiskers')
+    } finally {disposeInsectLibrary(library)}
+  }
+})
+
 test('the Persian forepaws follow their own limb below the wrist at both resolutions',async () => {
   const library=await readPair('persian-cat')
   const cat=library.get('persian-cat')

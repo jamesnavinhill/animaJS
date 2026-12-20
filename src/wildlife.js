@@ -34,7 +34,7 @@ function newSeed(value) {
 export function createWildlife(options={}) {
   const {
     seed=1982, limit=256, population={}, patches:initialPatches=[],animals:initial=[],
-    near=7,far=26,needRate=1,immigration=16,environmentAt,canSee,walkable,profiles={},
+    near=7,far=26,needRate=1,immigration=16,environmentAt,canSee,walkable,climbAt,profiles={},
     bounds={minX:-8,maxX:8,minZ:-8,maxZ:8}
   }=options
   const {minX,maxX,minZ,maxZ}=bounds
@@ -113,14 +113,27 @@ export function createWildlife(options={}) {
     patches.splice(patches.indexOf(patch),1)
     land.clear()
     for(const p of patches) land.insert(p)
-    for(const a of actors) if(a.patch===id) {a.patch=null;a.until=clock;a.nextThink=clock;a.wake=true}
+    for(const a of actors) if(a.patch===id) {
+      a.patch=null;a.until=clock;a.nextThink=clock;a.wake=true
+      if(a.climb?.patch===patch) {
+        a.hidden=false
+        goal(a,a.returnX,a.returnZ,0)
+        if(a.state==='flee'||a.state==='hidden')state(a,'return',4.5)
+      }
+    }
     return true
   }
   for(const item of initialPatches) addPatch(item)
   function safeX(x){return clamp(x,minX,maxX)}
   function safeZ(z){return clamp(z,minZ,maxZ)}
-  function goal(a,x,z,y=0) {a.gx=safeX(x);a.gz=safeZ(z);a.gy=y}
-  function stay(a){goal(a,a.x,a.z,a.y)}
+  function goal(a,x,z,y=0,keepClimb=false) {
+    if(a.climb&&!keepClimb) {
+      if(a.climb.stage==='approach')a.climb=null
+      else a.climb.depart=true
+    }
+    a.gx=safeX(x);a.gz=safeZ(z);a.gy=y
+  }
+  function stay(a){goal(a,a.x,a.z,a.y,a.climb?.stage==='perch'&&!a.climb.depart)}
   function state(a,name,seconds=0) {
     if(a.state!==name) {a.since=clock;a.state=name}
     a.until=clock+seconds
@@ -142,6 +155,7 @@ export function createWildlife(options={}) {
       vx:0,vy:0,vz:0,turnRate:0,gx:x,gz:z,gy:y,baseX:x,baseZ:z,baseY:y,returnX:x,returnZ:z,returnY:y,
       state:'idle',since:clock,until:clock,calmAt:0,readyAt:clock,breedAt:0,starving:0,unfit:0,
       target:null,patch:null,carry:null,captor:null,mate:null,alarm:null,attack:null,hop:null,brood:null,hidden:false,
+      climb:null,climbTravel:0,climbYaw:0,climbSpeed:0,
       senses:{prey:null,threat:null,same:null,mate:null,player:null},tier:'near',nextThink:clock,lastTick:steps,wake:true,
       moving:0,distance:0,wing:0,bank:0,pitch:0,alert:0,scale:1,rigScale:1,rigLength:1,grewFrom:null,active:true,reason:null,removed:false,checked:clock,consumeAt:0}
     grow(a,p)
@@ -177,7 +191,7 @@ export function createWildlife(options={}) {
     b.hidden=false
     b.nextThink=clock
     b.wake=true
-    b.hop=null
+    b.hop=null;b.climb=null
     b.x=safeX(b.x);b.z=safeZ(b.z)
     if(b.pickup&&walkable&&!walkable(b.x,b.z,b)) {
       b.x=b.pickup.x;b.z=b.pickup.z
@@ -235,7 +249,132 @@ export function createWildlife(options={}) {
   }
   function goTo(a,s) {
     a.patch=s.id
+    const p=rules[a.key]
+    if(p.climb&&['tree','cavity','branch'].includes(s.kind)) {
+      if(a.climb?.patch.id===s.id&&!a.climb.depart)return
+      if((!a.climb||a.climb.stage==='approach')&&startClimb(a,s,p))return
+      if(s.y>.08) {
+        a.patch=null
+        goal(a,s.x,s.z,0)
+        return
+      }
+    }
     goal(a,s.x,s.z,rules[a.key].submerged?min(-0.031,s.y):s.y)
+  }
+  const climbContact=()=>({position:{x:0,y:0,z:0},normal:{x:0,y:0,z:0},tangent:{x:0,y:0,z:0}})
+  const contact=climbContact(),bottom=climbContact()
+  function hostContact(id,u,seconds,out) {
+    const frame=climbAt?.(id,u,seconds,out)
+    if(!frame)return false
+    for(const key of ['position','normal','tangent']) {
+      const {x,y,z}=frame[key]??{}
+      if(!Number.isFinite(x+y+z))return false
+      out[key].x=x;out[key].y=y;out[key].z=z
+    }
+    return hypot(out.normal.x,out.normal.y,out.normal.z)>.001&&hypot(out.tangent.x,out.tangent.y,out.tangent.z)>.001
+  }
+  function sampleClimb(route,u,seconds,out) {
+    if(route.host&&hostContact(route.patch.id,u,seconds,out))return out
+    // Keep an entry-to-exit segment even if a streamed host removes its
+    // sampler while an animal is attached.
+    const {position,normal,tangent}=out
+    const {base,end}=route
+    position.x=base.x+(end.x-base.x)*u
+    position.y=base.y+(end.y-base.y)*u
+    position.z=base.z+(end.z-base.z)*u
+    normal.x=route.nx;normal.y=route.ny;normal.z=route.nz
+    tangent.x=end.x-base.x;tangent.y=end.y-base.y;tangent.z=end.z-base.z
+    return out
+  }
+  function startClimb(a,s,p) {
+    const host=hostContact(s.id,0,clock,bottom)&&hostContact(s.id,1,clock,contact)
+    if(!host&&s.y<=.08)return false
+    const base=host?{...bottom.position}:{x:s.x,y:0,z:s.z}
+    const end=host?{...contact.position}:{x:s.x,y:s.y,z:s.z}
+    const length=hypot(end.x-base.x,end.y-base.y,end.z-base.z)
+    if(length<.08)return false
+    const dx=host?bottom.normal.x:a.x-base.x,dz=host?bottom.normal.z:a.z-base.z
+    const d=hypot(dx,dz),nx=d>.001?dx/d:-cos(a.heading),nz=d>.001?dz/d:-sin(a.heading)
+    const lead=clamp(p.reach*2.35,.14,.29)
+    const x=base.x+nx*lead,z=base.z+nz*lead
+    if(x!==safeX(x)||z!==safeZ(z)||walkable&&!walkable(x,z,a))return false
+    a.climb={patch:s,host,base,end,length,lead,nx,nz,ny:host?bottom.normal.y:0,stage:'approach',depart:false}
+    a.climbTravel=-lead;a.climbYaw=0
+    goal(a,x,z,0,true)
+    return true
+  }
+  function climbMotion(a,p,dt) {
+    a.climbSpeed=0
+    const route=a.climb
+    if(!route)return false
+    const {length,lead}=route
+    const patch=places.get(route.patch.id)
+    if(patch!==route.patch) {
+      if(route.stage==='approach'){a.climb=null;return false}
+      route.depart=true
+      a.hidden=false
+    }else if(route.host){
+      if(hostContact(patch.id,0,clock,bottom)) {
+        Object.assign(route.base,bottom.position)
+        const n=hypot(bottom.normal.x,bottom.normal.z)
+        if(n>.001) {
+          route.nx=bottom.normal.x/n
+          route.nz=bottom.normal.z/n
+          route.ny=bottom.normal.y/n
+        }
+      }
+      if(hostContact(patch.id,1,clock,contact))Object.assign(route.end,contact.position)
+    }else{
+      route.base.x=route.end.x=patch.x
+      route.base.z=route.end.z=patch.z
+      route.end.y=patch.y
+    }
+    const {nx,nz}=route
+    if(route.stage==='approach') {
+      sampleClimb(route,0,clock,bottom)
+      goal(a,bottom.position.x+nx*lead,bottom.position.z+nz*lead,0,true)
+      if(distanceToGoal(a)>.026)return false
+      if(Math.abs(wrap(a.heading-atan2(-nz,-nx)))>.22) {
+        a.heading=wrap(a.heading+clamp(wrap(atan2(-nz,-nx)-a.heading),-9*dt,9*dt))
+        return true
+      }
+      route.stage='ascent'
+    }
+    if(route.depart&&route.stage!=='turn'&&route.stage!=='descent'){
+      route.pivot=a.climbTravel
+      route.turnTime=0
+      route.stage='turn'
+    }
+    const before=a.climbTravel
+    if(route.stage==='ascent') {
+      const speed=min(p.dash*.61,.48+1.5*max(0,length-a.climbTravel))
+      a.climbTravel=min(length,a.climbTravel+speed*dt)
+      if(a.climbTravel===length)route.stage='perch'
+    }else if(route.stage==='turn') {
+      // Brace for the pivot and load the forefeet again before descent.
+      // Start and finish with zero angular velocity.
+      route.turnTime+=dt
+      const u=clamp(route.turnTime/.48)
+      a.climbYaw=Math.PI*u*u*(3-2*u)
+      if(u===1)route.stage='descent'
+    }else if(route.stage==='descent') {
+      const speed=min(p.dash*.52,.31+1.9*max(0,a.climbTravel+lead))
+      a.climbTravel=max(-lead,a.climbTravel-speed*dt)
+    }
+    const u=a.climbTravel
+    a.climbSpeed=(u-before)/dt
+    sampleClimb(route,clamp(u/length),clock,contact)
+    a.x=safeX(contact.position.x-nx*min(0,u))
+    a.z=safeZ(contact.position.z-nz*min(0,u))
+    a.y=u<0?0:contact.position.y
+    a.heading=wrap(atan2(-nz,-nx)+a.climbYaw)
+    if(!route.depart)goal(a,a.x,a.z,a.y,true)
+    if(route.stage==='descent'&&u===-lead) {
+      a.climb=null
+      a.moving=min(a.moving,p.speed)
+      if(a.state==='return')a.until=max(a.until,clock+4.5)
+    }
+    return true
   }
   function visible(a,b,r2,p) {
     if(r2>p.vision**2||a===b||bodyCover(b)||b.removed) return false
@@ -650,7 +789,12 @@ export function createWildlife(options={}) {
   }
   function recover(a,p) {
     if(a.state==='burrow'&&clock>=a.until) {state(a,'hidden');a.hidden=true}
-    if((a.state==='flee'||a.state==='flush')&&
+    const climb=a.climb
+    if(a.state==='flee'&&climb&&!climb.depart) {
+      if(climb.stage!=='perch')return true
+      a.hidden=climb.patch.cover>0.38
+      state(a,a.hidden?'hidden':'watch')
+    }else if((a.state==='flee'||a.state==='flush')&&
       (distanceToGoal(a)<max(0.022,p.reach*0.37,(p.clearance??0)*a.rigLength*.68)&&Math.abs(a.y-a.gy)<0.07||clock>a.until)) {
       if(a.state==='flush') {state(a,'watch');stay(a)}
       else {
@@ -669,7 +813,7 @@ export function createWildlife(options={}) {
       state(a,'return',4.5)
       report('return',a)
     }
-    if(a.state==='return'&&clock<a.until&&(distanceToGoal(a)>0.051||Math.abs(a.y-a.gy)>0.05)) return true
+    if(a.state==='return'&&(a.climb?.depart||clock<a.until&&(distanceToGoal(a)>0.051||Math.abs(a.y-a.gy)>0.05))) return true
     return false
   }
 
@@ -690,7 +834,7 @@ export function createWildlife(options={}) {
       else if(airborne(p)) goal(a,a.x,a.z,0)
       else stay(a)
       const sleep=p.kind==='bird'||p.kind==='mammal'
-      const home=distanceToGoal(a)<0.069&&Math.abs(a.gy-a.y)<0.024
+      const home=(!a.climb||a.climb.stage==='perch')&&distanceToGoal(a)<0.069&&Math.abs(a.gy-a.y)<0.024
       a.hidden=home&&(!sleep||p.escape==='burrow'||refuge?.kind==='burrow'||refuge?.kind==='cavity'||p.aloft&&!refuge)
       state(a,home?sleep?'sleep':'shelter':'retire')
       return false
@@ -739,7 +883,7 @@ export function createWildlife(options={}) {
     a.patch=null
     if(place) {
       goTo(a,place)
-      if(distanceToGoal(a)>0.085||Math.abs(a.y-a.gy)>0.087) {state(a,'settle');return}
+      if(a.climb&&a.climb.stage!=='perch'||distanceToGoal(a)>0.085||Math.abs(a.y-a.gy)>0.087) {state(a,'settle');return}
     }
     if(!place&&airborne(p)&&a.y>.05) {
       goal(a,a.x,a.z,0)
@@ -858,7 +1002,7 @@ export function createWildlife(options={}) {
     a.target=null
     b.pickup={x:b.x,z:b.z,y:b.y,heading:b.heading}
     a.carry=b.id;b.captor=a.id
-    b.target=null;b.attack=null;b.patch=null;b.alarm=null
+    b.target=null;b.attack=null;b.patch=null;b.alarm=null;b.climb=null
     if(b.mate!=null) separate(b)
     if(b.carry!=null) releasePrey(b)
     state(b,'carried')
@@ -1066,6 +1210,7 @@ export function createWildlife(options={}) {
     const sample=history.get(a)
     sample.x=a.x;sample.y=a.y;sample.z=a.z;sample.heading=a.heading
     sample.distance=a.distance;sample.stridePhase=a.stridePhase;sample.stamp=clock;sample.span=span
+    sample.climb=a.climb;sample.climbTravel=a.climbTravel;sample.climbYaw=a.climbYaw
   }
   // Present the last two authoritative positions one tick apart. A host
   // drawing at 60 Hz (or in slow motion) never has to advance the decisions
@@ -1082,6 +1227,10 @@ export function createWildlife(options={}) {
     out.heading=old.heading+wrap(a.heading-old.heading)*k
     out.distance=old.distance+(a.distance-old.distance)*k
     out.stridePhase=old.stridePhase+(a.stridePhase-old.stridePhase)*k
+    const climb=a.climb
+    out.climb=climb
+    out.climbTravel=old.climb===climb?old.climbTravel+(a.climbTravel-old.climbTravel)*k:a.climbTravel
+    out.climbYaw=old.climb===climb?old.climbYaw+(a.climbYaw-old.climbYaw)*k:a.climbYaw
     return out
   }
   function advance(a,dt,interval) {
@@ -1090,7 +1239,7 @@ export function createWildlife(options={}) {
     p=metabolism(a,p,dt)
     if(a.removed) return
     a.alert=clamp(a.alert-dt*0.41)
-    const x=a.x,z=a.z,y=a.y,heading=a.heading
+    const x=a.x,z=a.z,y=a.y,heading=a.heading,climbTravel=a.climbTravel,climbYaw=a.climbYaw
     if(a.carry!=null&&clock>=a.consumeAt) {
       const victim=byId.get(a.carry)
       if(victim) {report('eat',a,victim);remove(victim,'eaten')}
@@ -1111,7 +1260,7 @@ export function createWildlife(options={}) {
       if(airborne(p)) a.wing=1
     } else if(!a.hidden) {
       if(p.attack==='tongue') hop(a,p,dt)
-      else {motion(a,p,dt);separateBodies(a,p,dt)}
+      else if(!climbMotion(a,p,dt)) {motion(a,p,dt);separateBodies(a,p,dt)}
     }
     a.vx=(a.x-x)/dt;a.vz=(a.z-z)/dt;a.vy=(a.y-y)/dt
     if(p.air) {
@@ -1122,12 +1271,14 @@ export function createWildlife(options={}) {
       a.bank+=(bank-a.bank)*(1-Math.exp(-7.3*dt))
       a.pitch+=(pitch-a.pitch)*(1-Math.exp(-14.6*dt))
     }
-    const travelled=hypot(a.x-x,a.z-z)
+    const onClimb=a.climb&&a.climb.stage!=='approach'
+    const travelled=onClimb?Math.abs(a.climbTravel-climbTravel):hypot(a.x-x,a.z-z)
     a.distance+=travelled
     a.turnRate=wrap(a.heading-heading)/dt
     // A turn in place still needs footfalls, but adds no path distance.
-    const tread=hypot(travelled/a.rigLength,dt*a.turnRate*pivotRadius(p))
-    if(tread>0) a.stridePhase+=tread/strideLength(a.key,p,a.state,travelled/(a.rigLength*dt))
+    const turn=onClimb?a.climbYaw-climbYaw:dt*a.turnRate
+    const tread=hypot(travelled/a.rigLength,turn*(onClimb?p.reach*.64:pivotRadius(p)))
+    if(tread>0) a.stridePhase+=tread/strideLength(a.key,p,a.state,onClimb?p.speed:travelled/(a.rigLength*dt))
     stats.moves++
   }
   function carry(a) {
@@ -1193,7 +1344,8 @@ export function createWildlife(options={}) {
       if(a.removed||a.captor!=null||a.lastTick===steps) continue
       let range=eye?d2(a,eye)+(a.y-(eye.y??0))**2:0
       for(const player of players) range=min(range,d2(a,player))
-      const busy=a.attack||a.hop||a.target!=null||a.alarm!=null||a.carry!=null||a.mate!=null||a.state==='leave'
+      const busy=a.attack||a.hop||a.target!=null||a.alarm!=null||a.carry!=null||a.mate!=null||
+        a.state==='leave'||a.climb&&a.climb.stage!=='perch'
       const tier=busy||range<=near*near?0:range<=far*far?1:2
       const every=tier===0?1:tier===1?3:15
       if(tier===0&&a.tier!=='near') {a.nextThink=clock;a.wake=true}
@@ -1232,7 +1384,7 @@ export function createWildlife(options={}) {
   }
   return {
     actors,patches,stats,events,profiles:rules,step,spawn,despawn,setSite,addPatch,updatePatch,removePatch,
-    interpolate,get time(){return clock},get elapsed(){return clock+remainder},get site(){return {...weather}},
+    interpolate,sampleClimb,get time(){return clock},get elapsed(){return clock+remainder},get site(){return {...weather}},
     get:id=>byId.get(id),getPatch:id=>places.get(id),count:key=>residents.get(key)??0,
     drainEvents(){return events.splice(0)}
   }

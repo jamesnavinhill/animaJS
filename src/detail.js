@@ -30,6 +30,8 @@ function fibers(part,model,amount) {
   const persian=model.key.startsWith('persian-'),forest=model.key.startsWith('norwegian-')
   const longhair=persian||forest,siam=model.key.startsWith('siamese-')
   const cat=stride&&/(cat|kitten|lynx)$/.test(model.key)
+  const portrait=cat&&!!a.uv
+  const woodland=!a.uv&&animalSpecies[model.key]?.motion==='bound'
   const chestFur=(id,x,y)=>longhair&&id>=2&&id<=4&&x>model.anchors.head[0]-.048*size&&
     y<model.anchors.jaw[1]-.015*size&&y>model.foot*.314
   const bodyLength=persian?.033:forest?.0265:siam?.0051:swimmer?.0043:hog?.0039:horse?.0048:wool?.0144:hooved?.0086:stride?.0092:.011
@@ -39,6 +41,7 @@ function fibers(part,model,amount) {
   const random=seedOf(model.key+'/'+part.part)
   const area=new Float64Array(nt)
   const at=i=>geo.index?geo.index.getX(i):i
+  const eyelid=i=>{const id=a.skinIndex.getX(i);return id===7||id===8}
   let total=0
   for(let i=0;i<nt;i++) {
     const u=at(i*3),v=at(i*3+1),w=at(i*3+2)
@@ -57,13 +60,17 @@ function fibers(part,model,amount) {
     const muzzle=hooved&&bone===4&&a.skinIndex.getY(u)===13&&a.skinWeight.getY(u)>.117
     const bare=swimmer&&model.key!=='otter'&&bone>=10&&bone<18
     const orbital=bird&&face&&front>-.009*size
-    const soft=!orbital&&!bare&&(!bat||bone===0)&&(!hooved||bone!==12&&bone!==13&&!muzzle&&bone<34)&&(!skinned||bone<5||bone>=10&&bone<18&&!hedgehog||
+    // The white atlas strip holds the individually modelled whiskers.
+    // Strands on an eyelid boundary would sweep through the cornea.
+    const smoothFace=portrait&&(a.uv.getY(u)>.984&&a.uv.getX(u)<.036||eyelid(u)||eyelid(v)||eyelid(w))
+    const soft=!smoothFace&&!orbital&&!bare&&(!bat||bone===0)&&(!hooved||bone!==12&&bone!==13&&!muzzle&&bone<34)&&(!skinned||bone<5||bone>=10&&bone<18&&!hedgehog||
       bone>=18&&(bone-18)%4<2||velvet)&&(!bird||!face||front<size*0.069)&&
-      (!face||!skinned||front<(model.anchors.head?.[0]??0)+size*(stride?.059:0.048))&&
+      (!face||!skinned||front<(woodland?model.anchors.nose[0]-.008*size:
+        (model.anchors.head?.[0]??0)+size*(stride?.059:.048)))&&
       (!hedgehog||bone===4)&&c.getY(u)>0.0014&&c.getY(u)<0.978
     if(soft){
       const bib=chestFur(bone,front,(A.y+B.y+C.y)/3)
-      total+=B.sub(A).cross(C.sub(A)).length()*(bib?3.62:velvet||face&&hooved?3.7:face&&stride?2.36:1)
+      total+=B.sub(A).cross(C.sub(A)).length()*(bib?portrait?5.1:3.62:velvet||face&&hooved?3.7:face&&stride?2.36:face&&woodland?2.21:1)
     }
     area[i]=total
   }
@@ -142,9 +149,11 @@ function fibers(part,model,amount) {
     const distal=leg?min(1,max(0,(A.y/model.foot-.51)*2.21)):0
     const bib=chestFur(primary,A.x,A.y)
     const fringe=bib?(small?.46:.762):leg?1-(longhair?.801:.535)*distal:
-      longhair?(small?.39:primary===3?.944:1):small?stride?.351:.427:1
-    const length=size*(bird?.014:bat?.0045:tuft?longhair?.037:siam?.008:.017:bodyLength)*fringe*(.42+random()*.927)
-    const breadth=length*(bird?.178:bib?.032:longhair?.045:stride?.079:.098)*(.71+.38*random())
+      longhair?(small?.39:primary===3?.944:1):small?woodland?.289:stride?.351:.427:1
+    const undercoat=portrait&&longhair
+    const length=size*(bird?.014:bat?.0045:tuft?undercoat?.029:longhair?.037:siam?.008:.017:bodyLength)*fringe*
+      (undercoat?.19+.834*random()**1.4:.42+random()*.927)
+    const breadth=length*(bird?.178:undercoat?.025:bib?.032:longhair?.045:stride?.079:woodland?.064:.098)*(.71+.38*random())
     const bend=0.11*sin(A.x*56/size+A.y*40/size)+0.13*(random()-0.5)
     if(bird){
       const throat=part.part==='neck'
@@ -156,8 +165,12 @@ function fibers(part,model,amount) {
     }else if(leg){
       const toes=distal*distal
       D.set(-.21+toes*1.14,-1+.58*toes,bend).projectOnPlane(N)
+    }else if(undercoat&&tuft){
+      D.set(-1,-.28+.137*N.y,bend+.23*N.z)
+      D.addScaledVector(N,-D.dot(N)*.76)
     }else if(bib){
-      D.set(small?-.218:.156,-1,bend+.607*A.z/max(.074*size,Math.abs(A.z)))
+      const stream=undercoat?.214*sin(174*A.z/size+37*A.y/size)+.102*sin(370*A.z/size+56*A.y/size):0
+      D.set(small?-.218:.156,-1,bend+stream+.607*A.z/max(.074*size,Math.abs(A.z)))
       D.addScaledVector(N,-D.dot(N)*.665)
     }else if(longhair&&!tuft){
       D.set(small?-.83:primary===3?-.32:-.56,-.938+.498*N.y,bend+.19*sin(A.x*114/size+A.y*40/size)+N.z*.26).projectOnPlane(N)
@@ -181,7 +194,7 @@ function fibers(part,model,amount) {
     }
     for(let j=0;j<3;j++){
       const k=first+j
-      const light=gain*(j===2?1.26:j===1?0.78:0.94)
+      const light=undercoat?.917+gain*(j===2?.163:j===1?-.083:.018):gain*(j===2?1.26:j===1?0.78:0.94)
       if(j===2) C.copy(tip)
       else C.copy(A).addScaledVector(across,j?breadth:-breadth).addScaledVector(N,-length*0.036)
       position.setXYZ(k,C.x,C.y,C.z)

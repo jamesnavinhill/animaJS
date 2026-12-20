@@ -35,6 +35,52 @@ function sampleSurface(chart,p,a,t,base) {
   return base
 }
 
+const activeClimb=a=>a.climb&&a.climb.stage!=='approach'&&a.captor==null?a.climb:null
+
+// The rig traverses metres along the trunk. Its solver sees the trunk as
+// another support surface, so it places the actual skinned paws there.
+// The body takes a rounded path through the corner while individual paws
+// reach the ground or bark on either side of the joint.
+function climbingSurface(ground,world,actor) {
+  const raw={position:{},normal:{},tangent:{}}
+  const basis=makeFrame(),frame=makeFrame()
+  const n=new Vector3(),tangent=new Vector3()
+  const before=new Vector3(),corner=new Vector3(),after=new Vector3()
+  function sample(u,v,t,out=basis) {
+    const route=activeClimb(actor)
+    if(!route)return ground.sample(u,v,t,out)
+    const {length,nx,nz}=route
+    const progress=clamp(u/length)
+    const {position,normal,tangent:along}=world.sampleClimb(route,progress,t,raw)
+    if(u<0) {
+      ground.sample(position.x-u*nx+v*nz,position.z-u*nz-v*nx,t,out)
+      tangent.copy(out.forward).multiplyScalar(-nx).addScaledVector(out.across,-nz)
+      return orient(out,out.up,tangent)
+    }
+    ground.sample(position.x,position.z,t,out)
+    const {forward,up,across}=out
+    out.position.addScaledVector(up,position.y)
+    n.copy(forward).multiplyScalar(normal.x).addScaledVector(up,normal.y).addScaledVector(across,normal.z)
+    tangent.copy(forward).multiplyScalar(along.x).addScaledVector(up,along.y).addScaledVector(across,along.z)
+    orient(out,n,tangent)
+    out.position.addScaledVector(out.across,v).addScaledVector(out.forward,max(0,u-length))
+    return out
+  }
+  function point(u,v,t,out) {
+    const route=activeClimb(actor)
+    if(!route)return ground.point(u,v,t,out)
+    const floor=route.lead*.54,wall=route.lead*1.34
+    if(u<=-floor||u>=wall)return out.copy(sample(u,v,t,frame).position)
+    before.copy(sample(-floor,v,t,frame).position)
+    corner.copy(sample(0,v,t,frame).position)
+    after.copy(sample(wall,v,t,frame).position)
+    const k=(u+floor)/(wall+floor)
+    return out.copy(before).multiplyScalar((1-k)**2)
+      .addScaledVector(corner,2*k*(1-k)).addScaledVector(after,k*k)
+  }
+  return {frame:ground.frame,point,sample}
+}
+
 function extremity(model,part='head') {
   const geo=getPart(model,part)?.geo.attributes.position
   const p=new Vector3()
@@ -249,7 +295,8 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
   const aquatic=motion==='paddle'||key==='otter'
   const base=makeFrame(),frame=makeFrame(),axis=new Vector3()
   const mouth=new Vector3(),tip=entry.motion==='hop'?extremity(model):null
-  let attack=null,now=0
+  const climbing=p.climb?climbingSurface(ground,world,a):null
+  let attack=null,now=0,climb=null,heading=0
   // Local linear continuation is used for swing placement. During a
   // committed leap keep both launch and landing stations fixed.
   function path(t,out) {
@@ -259,6 +306,7 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       return out.set(attack.x+(attack.tx-attack.x)*transfer,attack.z+(attack.tz-attack.z)*transfer)
     }
     const dt=(t-now)/a.rigLength
+    if(climb)return out.set(a.climbTravel+dt*a.climbSpeed,0)
     if(tracked||gamebirdKeys.has(key)) {
       // A collision can push the root sideways or briefly backwards. Its
       // velocity alone must never flip the skeleton by half a turn.
@@ -309,7 +357,8 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
     return foot
   }
   const resize=p.juvenile||a.grewFrom||a.rigScale!==1
-  const supportGround=resize?fittedSurface(ground,a,frame):ground
+  const rigGround=climbing??ground
+  const supportGround=resize?fittedSurface(rigGround,a,frame):rigGround
   const opts={model,ground:native?supportGround:flat,water:aquatic?water:flat,perchSurface:flat,
     flower:()=>flat.frame,perch:()=>flat.frame,home:flat.frame,phase:a.phase}
   if(native||entry.kind==='fish'||entry.pack==='twilight') opts.path=path
@@ -345,8 +394,12 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       a.rigLength=actor.rigLength*(1+blend*(length-1))
     }
     const age=seconds-a.since
-    const speed=hypot(a.vx,a.vz)/a.rigLength,pace=hypot(speed,a.turnRate*pivotRadius(p))
-    sampleSurface(chart,p,a,seconds,base)
+    climb=activeClimb(a)
+    heading=climb?a.climbYaw:a.heading
+    const speed=(climb?abs(a.climbSpeed):hypot(a.vx,a.vz))/a.rigLength
+    const pace=hypot(speed,a.turnRate*(climb?p.reach*.64:pivotRadius(p)))
+    if(climb)climbing.sample(a.climbTravel,0,seconds,base)
+    else sampleSurface(chart,p,a,seconds,base)
     // A shore species can use both charts. Comparing along the local
     // normal also works on the far side of a planet. In shallow water
     // the ground still supports the feet, even when the actor is eating.
@@ -360,15 +413,15 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
       }
       input.afloat=afloat
     }
-    axis.copy(base.forward).multiplyScalar(cos(a.heading)).addScaledVector(base.across,sin(a.heading))
+    axis.copy(base.forward).multiplyScalar(cos(heading)).addScaledVector(base.across,sin(heading))
     orient(frame,base.up,axis)
     frame.position.copy(base.position)
     input.seconds=seconds
-    input.heading=a.heading
+    input.heading=heading
     input.pathDistance=a.distance/a.rigLength
     if(tracked||gamebirdKeys.has(key)) {
       input.turning=abs(a.turnRate)*pivotRadius(p)>.011
-      const length=strideLength(key,p,a.state,speed,afloat)
+      const length=strideLength(key,p,a.state,climb?p.speed:speed,afloat)
       input.stridePhase=aquatic&&!afloat?a.phase/TAU+input.pathDistance/length:a.stridePhase
       input.strideSeconds=pace>.005?clamp(length/pace,small?.064:.132,2.4):undefined
     }
@@ -399,7 +452,16 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
     if(tracked){
       input.gait=moving?travelGait(key,p,a.state,speed,afloat):'idle'
       input.strideWeight=smooth(.001,p.speed*.337,pace)
-      if(aquatic) {
+      if(key==='red-squirrel') {
+        input.onTrunk=climb
+        input.climbing=climb?smooth(-climb.lead*.82,climb.lead*.62,a.climbTravel):0
+        input.climbCorner=climb?smooth(-climb.lead,-climb.lead*.35,a.climbTravel)*
+          (1-smooth(climb.lead*.56,climb.lead*1.41,a.climbTravel)):0
+      }
+      if(climb) {
+        input.gait=motion==='bound'?'bound':'walk'
+        input.strideWeight*=.72
+      }else if(aquatic) {
         if(feeding) input.gait='forage'
         else if(!moving&&watching)input.gait='alert'
         else if(!moving&&sleeping&&!afloat&&key==='otter')input.gait='rest'
@@ -459,7 +521,7 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
           } else pose.contact=null
         }
       } else {
-        const height=predator&&attack?.style==='pounce'?0:a.y
+        const height=climb||predator&&attack?.style==='pounce'?0:a.y
         if(resize) {
           sizePoint(pose.position,a,frame)
           if(pose.paws)for(const paw of pose.paws) {
@@ -468,7 +530,7 @@ export function makeWildlifePose({world,actor,model,ground=flat,water=ground}={}
           }
         }
         pose.position.addScaledVector(base.up,height-burrow)
-        if(pace<0.003&&entry.pack!=='reptiles') orient(pose,frame.up,frame.forward)
+        if(!climb&&pace<0.003&&entry.pack!=='reptiles') orient(pose,frame.up,frame.forward)
       }
       if(aquatic)pose.afloat=afloat
       transition?.end(pose,base)
@@ -575,7 +637,7 @@ export function makeWildlifeLayer({parent,world,models,ground=flat,water=ground,
         rigs.set(a.id,rig)
       }
       const distance=view?view.eye.distanceTo(origin)/(model.span*a.rigLength):0
-      const moving=a.carry!=null||a.captor!=null||a.attack||a.hop||a.alarm!=null
+      const moving=a.carry!=null||a.captor!=null||a.attack||a.hop||a.alarm!=null||activeClimb(a)
       const interval=moving||distance<14?0:distance<37?1/15:distance<82?1/8:1/4
       if(!rig.pose||a.state!==rig.state||seconds+1e-8>=rig.next||seconds<rig.at||!interval) {
         Object.assign(rig.display,visual)

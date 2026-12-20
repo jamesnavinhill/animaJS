@@ -17,6 +17,117 @@ for(const pack of new Set(regionalAnimalKeys.map(k=>animalSpecies[k].pack))) {
 }
 after(()=>disposeAnimalLibrary(models))
 
+test('a plain raised refuge produces a grounded approach, oriented paws and a descent',()=>{
+  const tree={id:'trunk',kind:'tree',x:1.55,y:1.22,z:0,cover:.55}
+  const world=createWildlife({site:{biome:'woodland'},animals:[{key:'red-squirrel',id:'s',heading:0}],patches:[tree]})
+  const layer=makeWildlifeLayer({parent:new Group(),world,models})
+  const model=models.get('red-squirrel')
+  const bind=new Vector3(),skinned=new Vector3(),joint=new Vector3(),nose=new Vector3()
+  const {position,skinIndex,skinWeight}=model.parts[0].geo.attributes
+  const a=world.get('s'),stages=new Set()
+  const grips=[null,null,null,null]
+  let regrips=0
+  let contacts=0,descended=false
+  for(let i=0;i<400;i++) {
+    world.step(1/60,{players:i<88?[{x:-.25,z:0}]:[]})
+    layer.update()
+    const pose=layer.poses.get('s')
+    if(a.climb)stages.add(a.climb.stage)
+    if(a.climb?.stage==='approach') {
+      assert.equal(a.y,0)
+      assert.ok(pose.up.y>.99)
+    }
+    if(pose&&a.climb?.stage!=='approach'&&a.climb) {
+      nose.fromArray(model.anchors.nose).applyMatrix4(pose.skin[9])
+      const height=v=>pose.position.y+pose.forward.y*v.x+pose.up.y*v.y+pose.across.y*v.z
+      assert.ok(height(nose)>.001,'the muzzle clears the ground through the pivot')
+      let held=0
+      for(const [index,paw] of pose.paws.entries()){
+        for(const v of [paw.position,paw.toe]){
+          assert.ok(v.y>=-1e-5&&v.x<=tree.x+1e-5,'swing clears both planes at the base')
+        }
+        if(paw.planted){
+          held++
+          if(grips[index])assert.ok(grips[index].distanceTo(paw.position)<1e-5,'claw slid while bearing weight')
+          else if(a.climb.stage==='turn')regrips++
+        }
+        grips[index]=paw.planted?paw.position.clone():null
+      }
+      assert.ok(held>=2,'another pair must be gripping while the squirrel moves a paw')
+      for(let j=0;j<position.count;j++){
+        const primary=skinIndex.getX(j)
+        if(primary<3||primary>=18)continue
+        bind.fromBufferAttribute(position,j)
+        skinned.setScalar(0)
+        for(let k=0;k<4;k++){
+          const weight=skinWeight.getComponent(j,k)
+          if(weight)skinned.addScaledVector(joint.copy(bind).applyMatrix4(pose.skin[skinIndex.getComponent(j,k)]),weight)
+        }
+        assert.ok(height(skinned)>-.001,'skinned head and tail clear the ground')
+        const x=pose.position.x+pose.forward.x*skinned.x+pose.up.x*skinned.y+pose.across.x*skinned.z
+        assert.ok(x<tree.x+.001,'skinned head and tail clear the bark')
+      }
+    }
+    if(a.y>.47&&a.y<.89&&pose) {
+      assert.ok(pose.up.x<-.99)
+      assert.ok(pose.forward.y*(a.climb.stage==='descent'?-1:1)>.99)
+      for(const paw of pose.paws)if(paw.planted) {
+        assert.ok(Math.abs(paw.position.x-tree.x)<.004)
+        assert.ok(Math.abs(paw.toe.x-tree.x)<.007)
+        assert.ok(paw.up.x<-.99)
+        contacts++
+      }
+    }
+    if(!a.climb&&stages.has('descent')) {
+      assert.equal(a.y,0)
+      descended||=pose?.up.y>.99
+    }
+  }
+  assert.deepEqual([...stages],['approach','ascent','perch','turn','descent'])
+  assert.ok(contacts>12&&descended)
+  assert.ok(regrips>=4,'the squirrel must change its grip through the turn')
+  layer.dispose()
+})
+
+test('a leaning host contact supplies the root, forward direction and soles on an inverted chart',()=>{
+  const ground=makeSurface({up:new Vector3(0,-1,0)})
+  const x=1.3,lean=.33
+  const world=createWildlife({site:{biome:'woodland'},
+    animals:[{key:'red-squirrel',id:'s',heading:0}],
+    patches:[{id:'trunk',kind:'cavity',x,y:1,z:0,cover:.36}],
+    climbAt(id,u,t,out) {
+      assert.equal(id,'trunk')
+      assert.ok(u>=0&&u<=1)
+      Object.assign(out.position,{x:x+lean*u,y:u,z:.048*Math.sin(t*2)})
+      Object.assign(out.normal,{x:-1,y:lean,z:0})
+      Object.assign(out.tangent,{x:lean,y:1,z:0})
+      return out
+    },
+  })
+  const layer=makeWildlifeLayer({parent:new Group(),world,models,ground})
+  const normal=new Vector3(-1,-lean,0).normalize(),tangent=new Vector3(lean,-1,0).normalize()
+  const a=world.get('s')
+  let contacts=0,climbed=false,descended=false
+  for(let i=0;i<200;i++) {
+    world.step(1/30,{players:i<29?[{x:-.3,z:0}]:[]})
+    layer.update()
+    if(a.y<.45||a.y>.78)continue
+    const pose=layer.poses.get('s'),down=a.climb.stage==='descent'
+    assert.ok(pose.up.dot(normal)>.999)
+    assert.ok(pose.forward.dot(tangent)*(down?-1:1)>.999)
+    assert.ok(Math.abs(a.x-x-lean*a.y)<1e-8)
+    for(const paw of pose.paws)if(paw.planted) {
+      assert.ok(Math.abs(paw.position.x-x+lean*paw.position.y)<.004)
+      assert.ok(paw.up.dot(normal)>.999)
+      contacts++
+    }
+    if(down)descended=true
+    else climbed=true
+  }
+  assert.ok(climbed&&descended&&contacts>12)
+  layer.dispose()
+})
+
 test('the 210 regional motion samplers can be driven by the same world interface with far assets only',()=>{
   let count=0
   for(const key of regionalAnimalKeys) {
@@ -188,6 +299,81 @@ test('a frog completes its hop before extending the tongue, then retracts it aft
   assert.ok(lifted&&extended)
   assert.equal(layer.root.getObjectByName('Frog tongues').visible,false)
   layer.dispose()
+})
+
+test('a change of gait transfers support without planting a lifted paw',()=>{
+  const sole=new Vector3()
+  for(const key of ['red-fox','domestic-cat']){
+    const world=createWildlife({site:{biome:'hedgerow'},animals:[{key,id:'subject'}]})
+    const layer=makeWildlifeLayer({parent:new Group(),world,models})
+    let previous='',stopped=false,loaded=0
+    try {
+      for(let i=0;i<240;i++){
+        world.step(1/60,{players:i>=30?[{x:.02,z:.05}]:[]})
+        layer.update()
+        const pose=layer.poses.get('subject')
+        if(!pose)continue
+        if(previous==='run'&&pose.gait==='idle')stopped=true
+        previous=pose.gait
+        let contact=false
+        for(const [j,paw] of pose.paws.entries())if(paw.planted){
+          sole.copy(paw.bindSole).applyMatrix4(pose.skin[21+4*j])
+          const height=pose.position.y+sole.y*pose.scale
+          assert.ok(Math.abs(height)<.002&&Math.abs(height-paw.position.y)<1e-6,
+            key+' paw '+j+' at frame '+i+' supported '+height+' m above the floor')
+          contact=true
+        }
+        if(contact)loaded++
+      }
+      assert.ok(stopped&&loaded>180,key+' must brake and regain stance')
+    } finally { layer.dispose() }
+  }
+})
+
+test('a suspended stride lands promptly when an animal brakes in flight',()=>{
+  for(const [key,seed] of [['domestic-cat',7],['red-fox',48]]){
+    const world=createWildlife({seed,site:{biome:'hedgerow'},animals:[{key,id:'subject',heading:0}]})
+    const layer=makeWildlifeLayer({parent:new Group(),world,models})
+    let previous,stopped=-1,landed=false
+    try{
+      for(let f=0;f<180;f++){
+        world.step(1/60,{players:f>=30?[{x:.02,z:.05}]:[]})
+        layer.update()
+        const pose=layer.poses.get('subject')
+        if(!pose)continue
+        if(previous==='run'&&pose.gait==='idle')stopped=f
+        if(stopped>=0&&pose.paws.some(p=>p.planted&&Math.abs(p.position.y)<.001)){
+          assert.ok(f-stopped<=3,key+' did not catch its weight within 50 ms')
+          landed=true
+          break
+        }
+        previous=pose.gait
+      }
+      assert.ok(landed,key+' must brake and land')
+    }finally{layer.dispose()}
+  }
+})
+
+test('a reused pose carries all four paws with its root',()=>{
+  const world=createWildlife({site:{biome:'hedgerow'},animals:[{key:'brown-hare',id:'hare'}]})
+  const layer=makeWildlifeLayer({parent:new Group(),world,models})
+  const view={eye:new Vector3(30,0,0),nearSpans:14,closeSpans:4,visible:()=>true}
+  let local,reused=0
+  try{
+    for(let i=0;i<120;i++){
+      world.step(1/60)
+      const {sampled}=layer.update(view)
+      const pose=layer.poses.get('hare')
+      if(!pose)continue
+      const offsets=pose.paws.flatMap(p=>[p.position,p.toe]).map(v=>v.clone().sub(pose.position))
+      if(sampled)local=offsets
+      else{
+        reused++
+        for(const [j,v] of offsets.entries())assert.ok(v.distanceTo(local[j])<1e-8)
+      }
+    }
+    assert.ok(reused>0)
+  }finally{layer.dispose()}
 })
 
 test('foals, deer and kittens keep their facing and support through family turns',()=>{

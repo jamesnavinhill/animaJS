@@ -90,6 +90,26 @@ export interface WildlifePatch {
   species: string | null
 }
 
+export interface WildlifeClimbVector {
+  x: number
+  y: number
+  z: number
+}
+
+/** Contact in the local wildlife chart. Axes are ground-forward, up, and across. */
+export interface WildlifeClimbFrame {
+  position: WildlifeClimbVector
+  normal: WildlifeClimbVector
+  tangent: WildlifeClimbVector
+}
+
+export interface WildlifeClimb {
+  readonly patch: WildlifePatch
+  readonly length: number
+  readonly lead: number
+  readonly stage: 'approach' | 'ascent' | 'perch' | 'turn' | 'descent'
+}
+
 export interface WildlifeSpawnOptions<K extends WildlifeSpeciesKey = WildlifeSpeciesKey> {
   id?: WildlifeId
   key: K
@@ -201,6 +221,13 @@ export interface WildlifeActor<K extends WildlifeSpeciesKey = WildlifeSpeciesKey
   captor: WildlifeId | null
   mate: WildlifeId | null
   alarm: WildlifeId | 'observer' | null
+  climb: WildlifeClimb | null
+  /** Metres along the climb. Negative values are on the ground at its base. */
+  climbTravel: number
+  /** Facing angle in the contact plane, in radians from the ascent tangent. */
+  climbYaw: number
+  /** Signed speed along the climb, in metres per second. */
+  climbSpeed: number
   pickup?: { x: number; y: number; z: number; heading: number }
   hop: WildlifeHop | null
   recentHop?: WildlifeHop
@@ -304,6 +331,13 @@ export interface WildlifeWorldOptions {
   environmentAt?: (x: number, z: number, seconds: number) => Partial<HabitatSite> | null | undefined
   canSee?: (actor: WildlifeActor, other: WildlifeActor | WildlifeObserver, seconds: number) => boolean
   walkable?: (x: number, z: number, subject: WildlifeSubject) => boolean
+  /**
+   * Sample a climb contact for a tree, cavity or branch. Progress is 0 at the
+   * walkable base and 1 at the refuge. Return out, a frame, or null for a plain patch.
+   */
+  climbAt?: (
+    patch: WildlifeId, progress: number, seconds: number, out: WildlifeClimbFrame,
+  ) => WildlifeClimbFrame | null | undefined
   profiles?: WildlifeProfileOverrides
 }
 
@@ -326,11 +360,13 @@ export interface WildlifeWorld {
   removePatch(id: WildlifeId): boolean
   get(id: WildlifeId): WildlifeActor | undefined
   getPatch(id: WildlifeId): WildlifePatch | undefined
+  /** Sample the selected route in the host's local wildlife chart. */
+  sampleClimb(climb: WildlifeClimb, progress: number, seconds: number, out: WildlifeClimbFrame): WildlifeClimbFrame
   interpolate(
     id: WildlifeId,
-    out?: { x?: number; y?: number; z?: number; heading?: number; distance?: number; stridePhase?: number },
+    out?: Partial<Pick<WildlifeActor, 'x' | 'y' | 'z' | 'heading' | 'distance' | 'stridePhase' | 'climb' | 'climbTravel' | 'climbYaw'>>,
     seconds?: number,
-  ): { x: number; y: number; z: number; heading: number; distance: number; stridePhase: number } | undefined
+  ): Pick<WildlifeActor, 'x' | 'y' | 'z' | 'heading' | 'distance' | 'stridePhase' | 'climb' | 'climbTravel' | 'climbYaw'> | undefined
   count(key: WildlifeSpeciesKey): number
   drainEvents(): WildlifeEvent[]
 }
